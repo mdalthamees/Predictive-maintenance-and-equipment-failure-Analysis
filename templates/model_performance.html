@@ -1,0 +1,66 @@
+{% extends 'base.html' %}
+{% block content %}
+<article class="panel">
+  <div class="panel-title">Model evaluation</div>
+  <form method="post" class="inline-form">
+    <label>Failure target
+      <select name="target">
+        <option value="">Automatic / anomaly mode</option>
+        {% for column in active_columns %}<option value="{{ column }}" {% if profile and profile.failure_target==column %}selected{% endif %}>{{ column }}</option>{% endfor %}
+      </select>
+    </label>
+    <button class="btn" type="submit">Train selected model</button>
+  </form>
+  {% if error %}<div class="notice error">{{ error }}</div>{% endif %}
+</article>
+
+{% if result %}
+<div class="dashboard-kpis">
+  <article><small>Training status</small><strong>{{ result.status|title }}</strong><span>{{ result.mode|title }}</span></article>
+  {% if result.mode=='supervised' %}
+  <article><small>Training rows</small><strong>{{ result.training_rows }}</strong><span>Fit dataset</span></article>
+  <article><small>Testing rows</small><strong>{{ result.evaluation_rows }}</strong><span>Holdout dataset</span></article>
+  <article class="healthy"><small>Best model</small><strong>{{ best.model if best else '—' }}</strong><span>{{ result.split_method }}</span></article>
+  {% if best %}
+  <article><small>Accuracy</small><strong>{{ best.accuracy if best.accuracy is not none else '—' }}</strong><span>Holdout accuracy</span></article>
+  <article><small>Precision</small><strong>{{ best.precision if best.precision is not none else '—' }}</strong><span>Positive class</span></article>
+  <article><small>F1-score</small><strong>{{ best.f1 if best.f1 is not none else '—' }}</strong><span>Model score</span></article>
+  {% endif %}
+  {% else %}
+  <article><small>Anomalies</small><strong>{{ result.anomaly_metrics.anomaly_count }}</strong><span>{{ result.anomaly_metrics.anomaly_rate }}%</span></article>
+  <article><small>Silhouette score</small><strong>{{ result.anomaly_metrics.silhouette if result.anomaly_metrics.silhouette is not none else 'N/A' }}</strong><span>Cluster quality</span></article>
+  {% endif %}
+</div>
+
+{% if result.mode=='supervised' and comparison %}
+<article class="panel">
+  <div class="panel-title">Algorithm comparison</div>
+  <div class="table-wrap"><table><thead><tr><th>Algorithm</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th><th>ROC-AUC</th></tr></thead><tbody>
+  {% for row in comparison %}<tr><td>{{ row.model }}</td><td>{{ row.accuracy }}</td><td>{{ row.precision }}</td><td>{{ row.recall }}</td><td>{{ row.f1 }}</td><td>{{ row.roc_auc if row.roc_auc is not none else '—' }}</td></tr>{% endfor %}
+  </tbody></table></div>
+</article>
+{% endif %}
+
+<div class="analytics-grid">
+  {% if charts.confusion_matrix %}<article class="chart-panel"><div class="chart-plot">{{ charts.confusion_matrix|safe }}</div></article>{% endif %}
+  {% if charts.roc_curve %}<article class="chart-panel"><div class="chart-plot">{{ charts.roc_curve|safe }}</div></article>{% endif %}
+  {% if charts.feature_importance %}<article class="chart-panel chart-wide"><div class="chart-plot">{{ charts.feature_importance|safe }}</div></article>{% endif %}
+  {% if charts.actual_predicted %}<article class="chart-panel chart-wide"><div class="chart-plot">{{ charts.actual_predicted|safe }}</div></article>{% endif %}
+  {% if charts.anomaly_score %}<article class="chart-panel chart-wide"><div class="chart-plot">{{ charts.anomaly_score|safe }}</div></article>{% endif %}
+</div>
+
+{% if result.mode=='unsupervised' %}
+<article class="panel"><div class="panel-title">Anomaly evaluation</div>
+  <p>No classification accuracy is shown because there is no verified failure target.</p>
+  <p>Anomaly count: <b>{{ result.anomaly_metrics.anomaly_count }}</b></p>
+  <p>Anomaly rate: <b>{{ result.anomaly_metrics.anomaly_rate }}%</b></p>
+  <p>Silhouette score measures cluster separation only and is not a failure accuracy metric.</p>
+</article>
+{% endif %}
+{% else %}
+<article class="panel">
+  <div class="panel-title">No trained model available</div>
+  <p>Choose a failure target and train the model, or automatically select anomaly mode.</p>
+</article>
+{% endif %}
+{% endblock %}

@@ -1,1 +1,50 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ page }} · Predictive Maintenance</title><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="{{ url_for('static',filename='css/style.css') }}"></head><body><aside class="sidebar"><div class="brand"><div class="brand-mark">⚙</div><div><b>Predictive<br>Maintenance</b><small>Smart Monitoring. Zero Downtime.</small></div></div><nav>{% for endpoint,label,ico in [('dashboard.overview','Overview','⌂'),('equipment.equipment','Equipment Health','⌁'),('prediction.prediction','Failure Prediction','◉'),('maintenance.maintenance','Maintenance Plan','▦'),('anomalies.anomalies','Anomaly Detection','⚠'),('analytics.analytics','Analytics','▥'),('reports.reports','Reports & Insights','▤')] %}<a class="nav-link {% if request.endpoint==endpoint %}active{% endif %}" href="{{ url_for(endpoint) }}"><span>{{ ico }}</span>{{ label }}</a>{% endfor %}</nav><div class="factory-art"><video class="factory-art-video" autoplay muted loop playsinline preload="metadata" poster="{{ url_for('static',filename='images/refinery-poster.jpg') }}" aria-hidden="true"><source src="{{ url_for('static',filename='videos/refinery_sidebar.mp4') }}" type="video/mp4"></video></div><div class="side-status"><i></i> System Online<small>DEMO ENVIRONMENT</small></div></aside><main class="main"><header class="topbar"><div><div class="eyebrow">PREDICTIVE MAINTENANCE PLATFORM</div><b>Predictive Maintenance Dashboard</b><small>Monitor. Predict. Prevent.</small></div><div class="profile"><span class="notify">♧ <sup>3</sup></span><span class="avatar">AD</span><b>Admin⌄</b></div></header><section class="content">{% with messages=get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="notice">{{ message }}</div>{% endfor %}{% endwith %}<div class="page-head"><div><div class="eyebrow">INDUSTRIAL INTELLIGENCE / {{ page|upper }}</div><h1>{{ page }}</h1><p>Condition monitoring and evidence-led maintenance insights.</p></div><span class="sample-pill">● SYNTHETIC DEMO DATA</span></div>{% block content %}{% endblock %}<footer>Predictive Maintenance · Sample data for demonstration only · <span>Local full mode / Vercel demo mode</span></footer></section></main></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{{ page }} · Predictive Maintenance</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static',filename='css/style.css') }}">
+</head>
+<body>
+<aside class="sidebar">
+  <div class="brand"><div class="brand-mark">⚙</div><div><b>Predictive<br>Maintenance</b><small>Smart Monitoring. Zero Downtime.</small></div></div>
+  <nav>
+  {% for endpoint,label,ico in [('dashboard.overview','Overview','⌂'),('equipment.equipment','Equipment Health','⌁'),('prediction.prediction','Failure Prediction','◉'),('dataset_explorer.dataset_explorer','Dataset Explorer','▧'),('model_performance.model_performance','Model Performance','◎'),('maintenance.maintenance','Maintenance Plan','▦'),('alerts.alerts','Smart Alerts','◈'),('anomalies.anomalies','Anomaly Detection','⚠'),('analytics.analytics','Analytics','▥'),('reports.reports','Reports & Insights','▤')] %}
+    <a class="nav-link {% if request.endpoint==endpoint %}active{% endif %}" href="{{ url_for(endpoint) }}"><span>{{ ico }}</span>{{ label }}</a>
+  {% endfor %}
+  </nav>
+  <div class="factory-art" aria-hidden="true"><span>Industrial<br>Analytics</span></div>
+  <div class="side-status"><i></i> System Online<small>{{ active_dataset.filename if active_dataset else 'DEMO ENVIRONMENT' }}</small></div>
+</aside>
+<main class="main">
+  <header class="topbar">
+    <div><div class="eyebrow">PREDICTIVE MAINTENANCE PLATFORM</div><b>Predictive Maintenance Dashboard</b><small>Monitor. Predict. Prevent.</small></div>
+    <div class="profile">
+      {% if machine_options %}
+      <form method="get" class="machine-filter">
+        <label><small>Machine</small><select name="machine" onchange="this.form.submit()">
+          <option value="">All machines</option>
+          {% for machine in machine_options %}<option value="{{ machine.value }}" {% if selected_machine==machine.value %}selected{% endif %}>{{ machine.label }}</option>{% endfor %}
+        </select></label>
+      </form>
+      {% endif %}
+      <span class="notify">♧ <sup>3</sup></span><span class="avatar">AD</span><b>Admin⌄</b>
+    </div>
+  </header>
+  <section class="content">
+    {% with messages=get_flashed_messages(with_categories=true) %}
+      {% for category,message in messages %}<div class="notice">{{ message }}</div>{% endfor %}
+    {% endwith %}
+    <div class="page-head">
+      <div><div class="eyebrow">INDUSTRIAL INTELLIGENCE / {{ page|upper }}</div><h1>{{ page }}</h1><p>Condition monitoring and evidence-led maintenance insights.</p></div>
+      <span class="sample-pill">● {{ 'UPLOADED DATA' if active_dataset.uploaded else 'SYNTHETIC DEMO DATA' }}</span>
+    </div>
+    {% block content %}{% endblock %}
+    <footer>Predictive Maintenance · Dataset: {{ active_dataset.filename if active_dataset else 'Synthetic sample' }} · <span>Local full mode / Vercel demo mode</span></footer>
+  </section>
+</main>
+</body>
+</html>

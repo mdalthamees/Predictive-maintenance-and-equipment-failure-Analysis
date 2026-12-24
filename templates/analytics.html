@@ -1,1 +1,102 @@
-{% extends 'base.html' %}{% block content %}<article class="panel"><div class="panel-title">⇧ Dataset Upload & Validation</div><p class="muted-note">CSV and Excel supported. Max upload: 12 MB. Original data is retained; cleaning operations are listed before you use processed output.</p><form method="post" enctype="multipart/form-data" class="inline-form"><input type="file" name="dataset" accept=".csv,.xlsx,.xlsm" required><button class="btn">Upload & Inspect</button></form>{% if error %}<div class="notice error">{{ error }}</div>{% endif %}{% if validation %}<div class="kpis compact"><article class="kpi blue"><div><small>Rows</small><strong>{{ validation.rows }}</strong></div></article><article class="kpi green"><div><small>Columns</small><strong>{{ validation.columns }}</strong></div></article><article class="kpi orange"><div><small>Missing cells</small><strong>{{ validation.missing_cells }}</strong></div></article><article class="kpi red"><div><small>Duplicates</small><strong>{{ validation.duplicate_rows }}</strong></div></article></div><h3>Detected column mapping</h3><pre>{{ validation.mapping }}</pre><h3>Validation issues</h3>{% for i in validation.issues %}<p>{{ i.level|upper }} · {{ i.issue }} — {{ i.count }}</p>{% else %}<p>No validation issues detected by the current checks.</p>{% endfor %}<h3>Cleaning log</h3>{% for i in log %}<p>{{ i.operation }} · {{ i.affected }} rows/cells</p>{% else %}<p>No cleaning operations were required.</p>{% endfor %}{% if cleaned %}<h3>Processed preview</h3><div class="table-wrap"><table><thead><tr>{% for c in cleaned[0].keys() %}<th>{{ c }}</th>{% endfor %}</tr></thead><tbody>{% for r in cleaned[:8] %}<tr>{% for v in r.values() %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div><a class="btn secondary" href="{{ url_for('analytics.download_cleaned_csv') }}">Download cleaned CSV</a> <a class="btn secondary" href="{{ url_for('analytics.download_cleaned_excel') }}">Download cleaned Excel</a>{% endif %}{% endif %}</article><article class="panel"><div class="panel-title">Dataset Analytics</div><p>Bundled sample: <b>{{ summary.rows }}</b> records · <b>{{ summary.columns }}</b> fields · <b>{{ summary.total_equipment }}</b> machine IDs.</p><p class="muted-note">Charts and metrics are computed from available columns. This upload route previews and cleans data locally; model training uses the bundled demo sample in this build.</p></article>{% endblock %}
+{% extends 'base.html' %}
+{% block content %}
+<article class="panel">
+  <div class="panel-title">Dataset Upload &amp; Validation</div>
+  <p class="muted-note">Active dataset: <b>{{ active.filename }}</b>. Supported formats: CSV, XLS, XLSX and XLSM. Maximum upload: 12 MB.</p>
+  <form method="post" enctype="multipart/form-data" class="inline-form">
+    <input type="file" name="dataset" accept=".csv,.xls,.xlsx,.xlsm" required>
+    <label>Excel sheet <input name="sheet" value="0" style="width:120px"></label>
+    <input type="hidden" name="cleaning_options_submitted" value="1">
+    <label><input type="checkbox" name="remove_duplicates" checked> Remove duplicates</label>
+    <label><input type="checkbox" name="fill_numeric" checked> Fill numeric missing values</label>
+    <label><input type="checkbox" name="fill_categorical" checked> Fill categorical missing values</label>
+    <label><input type="checkbox" name="drop_missing_rows"> Drop rows with missing values</label>
+    <label><input type="checkbox" name="parse_dates" checked> Parse dates</label>
+    <button class="btn" type="submit">Upload &amp; Replace Dataset</button>
+  </form>
+  {% if error %}<div class="notice error">{{ error }}</div>{% endif %}
+  {% if validation %}
+  <div class="kpis compact">
+    <article class="kpi blue"><div><small>Total Rows</small><strong>{{ validation.rows }}</strong></div></article>
+    <article class="kpi green"><div><small>Total Columns</small><strong>{{ validation.columns }}</strong></div></article>
+    <article class="kpi orange"><div><small>Missing Values</small><strong>{{ validation.missing_cells }}</strong></div></article>
+    <article class="kpi red"><div><small>Duplicate Records</small><strong>{{ validation.duplicate_rows }}</strong></div></article>
+  </div>
+  <div class="grid two">
+    <article class="panel">
+      <div class="panel-title">Dataset Quality</div>
+      <p><b>{{ validation.quality_score }}%</b> quality score</p>
+      <p class="muted-note">Based on missing-cell and duplicate-row proportions.</p>
+      {% for issue in validation.issues %}
+      <p>{{ issue.level|upper }} - {{ issue.issue }}: {{ issue.count }}</p>
+      {% else %}
+      <p>No validation issues detected.</p>
+      {% endfor %}
+    </article>
+    <article class="panel">
+      <div class="panel-title">Column Types</div>
+      <p><b>Numerical:</b> {{ validation.numerical_columns|join(', ') or 'None detected' }}</p>
+      <p><b>Categorical:</b> {{ validation.categorical_columns|join(', ') or 'None detected' }}</p>
+      <p><b>Date / Timestamp:</b> {{ validation.date_columns|join(', ') or 'None detected' }}</p>
+    </article>
+  </div>
+  <h3>Missing values by column</h3>
+  {% if validation.missing_by_column %}
+  <div class="table-wrap"><table><thead><tr><th>Column</th><th>Missing</th></tr></thead><tbody>
+  {% for column,count in validation.missing_by_column.items() %}<tr><td>{{ column }}</td><td>{{ count }}</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<p>No missing values detected.</p>{% endif %}
+  {% if cleaning_log is defined and cleaning_log %}
+  <h3>Applied cleaning operations</h3>
+  {% for item in cleaning_log %}<p>{{ item.operation }} - {{ item.affected }} rows/cells</p>{% endfor %}
+  {% elif log %}
+  <h3>Cleaning log</h3>
+  {% for item in log %}<p>{{ item.operation }} - {{ item.affected }} rows/cells</p>{% endfor %}
+  {% else %}<h3>Cleaning log</h3><p>No cleaning operations were selected or required.</p>{% endif %}
+  {% endif %}
+</article>
+<article class="panel">
+  <div class="panel-title">Intelligent Column Mapping</div>
+  <p class="muted-note">Automatic detection is based on normalized names, data types, and value patterns. Adjust mappings below when uncertain.</p>
+  <form method="post" class="inline-form">
+    <input type="hidden" name="action" value="save_mapping">
+    <label>Machine ID
+      <select name="machine_id"><option value="">Not detected</option>{% for column in columns %}<option value="{{ column }}" {% if profile.machine_id==column %}selected{% endif %}>{{ column }}</option>{% endfor %}</select>
+    </label>
+    <label>Machine name
+      <select name="machine_name"><option value="">Not detected</option>{% for column in columns %}<option value="{{ column }}" {% if profile.machine_name==column %}selected{% endif %}>{{ column }}</option>{% endfor %}</select>
+    </label>
+    <label>Date / timestamp
+      <select name="timestamp"><option value="">Not detected</option>{% for column in columns %}<option value="{{ column }}" {% if profile.timestamp==column %}selected{% endif %}>{{ column }}</option>{% endfor %}</select>
+    </label>
+    <label>Failure target
+      <select name="failure_target"><option value="">Not detected</option>{% for column in columns %}<option value="{{ column }}" {% if profile.failure_target==column %}selected{% endif %}>{{ column }}</option>{% endfor %}</select>
+    </label>
+    <label>Sensor parameters
+      <select name="sensor_columns" multiple size="5">{% for column in validation.numerical_columns %}<option value="{{ column }}" {% if column in profile.sensor_columns %}selected{% endif %}>{{ column }}</option>{% endfor %}</select>
+    </label>
+    <button class="btn" type="submit">Save Column Mapping</button>
+  </form>
+  <p><b>Detected machine ID:</b> {{ profile.machine_id or 'None' }}</p>
+  <p><b>Detected machine name:</b> {{ profile.machine_name or 'None' }}</p>
+  <p><b>Detected sensor parameters:</b> {{ profile.sensor_columns|join(', ') or 'None' }}</p>
+</article>
+<article class="panel">
+  <div class="panel-title">Dataset Preview</div>
+  <form method="get" class="inline-form">
+    <label>Machine filter
+      <select name="machine" onchange="this.form.submit()">
+        <option value="">All machines</option>
+        {% for machine in machines %}<option value="{{ machine.value }}" {% if request.args.get('machine')==machine.value %}selected{% endif %}>{{ machine.label }}</option>{% endfor %}
+      </select>
+    </label>
+  </form>
+  {% if cleaned %}
+  <div class="table-wrap"><table><thead><tr>{% for column in preview_columns %}<th>{{ column }}</th>{% endfor %}</tr></thead><tbody>
+  {% for row in cleaned[:20] %}<tr>{% for column in preview_columns %}<td>{{ row[column] }}</td>{% endfor %}</tr>{% endfor %}
+  </tbody></table></div>
+  <a class="btn secondary" href="{{ url_for('analytics.download_cleaned_csv') }}">Download cleaned CSV</a>
+  <a class="btn secondary" href="{{ url_for('analytics.download_cleaned_excel') }}">Download cleaned Excel</a>
+  {% else %}<p class="muted-note">Upload a dataset to replace the active dataset and display a preview.</p>{% endif %}
+</article>
+{% endblock %}

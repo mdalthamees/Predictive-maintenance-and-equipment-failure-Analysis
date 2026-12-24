@@ -1,1 +1,32 @@
-{% extends 'base.html' %}{% block content %}<section class="hero"><video class="hero-video-backdrop" autoplay muted loop playsinline preload="metadata" aria-hidden="true"><source src="{{ url_for('static',filename='videos/industrial_factory.mp4') }}" type="video/mp4"></video><video class="hero-video" autoplay muted loop playsinline preload="metadata" aria-hidden="true"><source src="{{ url_for('static',filename='videos/industrial_factory.mp4') }}" type="video/mp4"></video><div class="hero-content"><div class="eyebrow">INDUSTRIAL CONDITION MONITORING</div><h2>Keep Your Equipment Healthy,<br>Your Production Running.</h2><p>Monitor machine condition, identify emerging risks and plan maintenance with data.</p><span class="operational">✓ All Demo Systems Operational</span></div></section><div class="kpis"><article class="kpi blue"><span>▣</span><div><small>Total Equipment</small><strong>{{ summary.total_equipment }}</strong><em>Sample machines</em></div></article><article class="kpi green"><span>♥</span><div><small>Healthy Machines</small><strong>{{ summary.healthy }}</strong><em>Based on labelled records</em></div></article><article class="kpi orange"><span>⚠</span><div><small>At Risk</small><strong>—</strong><em>No configured risk threshold</em></div></article><article class="kpi red"><span>▲</span><div><small>Critical Alerts</small><strong>{{ summary.failure_records }}</strong><em>Failure-labelled records</em></div></article></div><div class="grid two"><article class="panel"><div class="panel-title">▥ Equipment Health Overview</div><div class="donut-wrap"><div class="donut"><div><b>{{ '%.0f'|format(summary.healthy / summary.total_equipment * 100 if summary.total_equipment else 0) }}%</b><small>Healthy proxy</small></div></div><div class="legend"><p><i class="green-dot"></i> Healthy <b>{{ summary.healthy }}</b></p><p><i class="red-dot"></i> Failure-labelled <b>{{ summary.critical }}</b></p><p><i class="muted-dot"></i> At-risk <b>Not configured</b></p></div></div><p class="muted-note">Health proxy reflects failure labels in sample records, not live telemetry.</p></article><article class="panel"><div class="panel-title">⌁ Failure Risk Trend</div><div class="plotly-chart">{{ chart|safe }}</div><div class="chart-caption">Counts of failure-labelled sample records by date; not a future risk forecast.</div></article></div><div class="grid two"><article class="panel"><div class="panel-title">◷ Sensor Readings (Sample)</div><div class="sensor-grid">{% for sensor in summary.sensors[:4] %}<div class="sensor"><small>{{ sensor.name }}</small><b>Available</b><em>Dataset field detected</em></div>{% endfor %}</div></article><article class="panel"><div class="panel-title">⚠ Recent Failure Records</div><div class="table-wrap"><table><thead><tr><th>Machine</th><th>Type</th><th>Failure</th></tr></thead><tbody>{% for r in df %}{% if r.machine_failure|int == 1 %}<tr><td>{{ r.machine_id }}</td><td>{{ r.machine_type }}</td><td><span class="tag red-tag">Labelled failure</span></td></tr>{% endif %}{% endfor %}</tbody></table></div></article></div>{% endblock %}
+{% extends 'base.html' %}
+{% block content %}
+<section class="dashboard-intro">
+  <div>
+    <div class="eyebrow">Live dataset analytics</div>
+    <h2>Industrial condition overview</h2>
+  </div>
+  <span class="data-status">Active dataset · {{ active_dataset.filename }}</span>
+</section>
+
+<div class="dashboard-kpis">
+  <article><small>Total machines</small><strong>{{ kpis.total_machines }}</strong><span>Unique assets</span></article>
+  <article><small>Total records</small><strong>{{ kpis.total_records }}</strong><span>Dataset rows</span></article>
+  <article class="healthy"><small>Healthy machines</small><strong>{{ kpis.healthy_machines }}</strong><span>Green condition</span></article>
+  <article class="warning"><small>Warning machines</small><strong>{{ kpis.warning_machines }}</strong><span>Review required</span></article>
+  <article class="critical"><small>Critical machines</small><strong>{{ kpis.critical_machines }}</strong><span>Immediate attention</span></article>
+  <article><small>Detected anomalies</small><strong>{{ kpis.detected_anomalies }}</strong><span>Statistical patterns</span></article>
+  <article><small>Require maintenance</small><strong>{{ kpis.maintenance_machines }}</strong><span>Warning or critical</span></article>
+</div>
+
+<div class="analytics-grid">
+  {% if charts.health_status %}
+  <article class="chart-panel"><div class="chart-plot">{{ charts.health_status|safe }}</div></article>
+  {% endif %}
+  {% if charts.sensor_histogram %}
+  <article class="chart-panel"><div class="chart-plot">{{ charts.sensor_histogram|safe }}</div></article>
+  {% endif %}
+  {% if charts.sensor_trend %}
+  <article class="chart-panel chart-wide"><div class="chart-plot">{{ charts.sensor_trend|safe }}</div></article>
+  {% endif %}
+</div>
+{% endblock %}

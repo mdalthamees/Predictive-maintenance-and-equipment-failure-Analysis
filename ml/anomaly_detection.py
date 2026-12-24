@@ -2,8 +2,13 @@ import pandas as pd
 from sklearn.ensemble import IsolationForest
 from services.data_loader import detect_columns
 
-def detect_anomalies(df):
-    m=detect_columns(df.columns); cols=[m[k] for k in ['air_temperature','process_temperature','rotational_speed','torque','tool_wear','vibration','pressure','voltage'] if k in m]
+def detect_anomalies(df, profile=None):
+    m=detect_columns(df.columns,profile)
+    cols=[]
+    if profile and profile.get('sensor_columns'):
+        cols=[column for column in profile['sensor_columns'] if column in df.columns]
+    else:
+        cols=[m[k] for k in ['air_temperature','process_temperature','rotational_speed','torque','tool_wear','vibration','pressure','voltage'] if k in m]
     if not cols: return []
     X=df[cols].apply(pd.to_numeric,errors='coerce'); X=X.fillna(X.median()).replace([float('inf'),-float('inf')],0)
     if len(X)<10: return []

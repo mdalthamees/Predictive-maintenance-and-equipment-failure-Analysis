@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% block content %}
+<article class="panel">
+  <div class="panel-title">Smart Alert Filters</div>
+  <form method="get" class="inline-form">
+    <label>Severity
+      <select name="severity">
+        <option value="">All severities</option>
+        {% for value in severity_options %}<option value="{{ value }}" {% if severity==value %}selected{% endif %}>{{ value }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Sensor parameter
+      <select name="sensor">
+        <option value="">All parameters</option>
+        {% for value in sensor_options %}<option value="{{ value }}" {% if sensor==value %}selected{% endif %}>{{ value }}</option>{% endfor %}
+      </select>
+    </label>
+    <button class="btn" type="submit">Apply filters</button>
+  </form>
+</article>
+
+<div class="analytics-grid equipment-grid">
+  {% if charts.severity_distribution %}<article class="chart-panel"><div class="chart-plot">{{ charts.severity_distribution|safe }}</div></article>{% endif %}
+  {% if charts.machine_comparison %}<article class="chart-panel chart-wide"><div class="chart-plot">{{ charts.machine_comparison|safe }}</div></article>{% endif %}
+</div>
+
+<article class="panel">
+  <div class="panel-title">Active Alerts</div>
+  <div class="table-wrap"><table><thead><tr><th>Machine</th><th>Alert date</th><th>Sensor parameter</th><th>Actual reading</th><th>Severity</th><th>Detection reason</th><th>Recommended action</th></tr></thead><tbody>
+  {% for alert in alerts %}
+  <tr><td><b>{{ alert.machine_name }}</b><br><small>{{ alert.machine_id }}</small></td><td>{{ alert.alert_date }}</td><td>{{ alert.sensor_label }}</td><td>{{ alert.actual_reading }}</td>
+    <td><span class="condition {{ 'green' if alert.severity=='Green' else 'yellow' if alert.severity=='Yellow' else 'red' }}">{{ alert.severity }}</span></td>
+    <td>{{ alert.reason }}</td><td>{{ alert.action }}</td></tr>
+  {% else %}<tr><td colspan="7">No active alerts match the current dataset and filters.</td></tr>{% endfor %}
+  </tbody></table></div>
+</article>
+
+<article class="panel">
+  <div class="panel-title">Alert History</div>
+  <p class="muted-note">History contains generated observations retained for the active dataset. It is not pre-populated or fabricated.</p>
+  <div class="table-wrap"><table><thead><tr><th>Machine</th><th>Alert date</th><th>Parameter</th><th>Reading</th><th>Severity</th><th>Source</th></tr></thead><tbody>
+  {% for alert in history %}
+  <tr><td>{{ alert.machine_name }}</td><td>{{ alert.alert_date }}</td><td>{{ alert.sensor_label }}</td><td>{{ alert.actual_reading }}</td><td>{{ alert.severity }}</td><td>{{ alert.source }}</td></tr>
+  {% else %}<tr><td colspan="6">No alert history has been generated yet.</td></tr>{% endfor %}
+  </tbody></table></div>
+</article>
+{% endblock %}

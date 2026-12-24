@@ -1,1 +1,75 @@
-{% extends 'base.html' %}{% block content %}<article class="panel"><div class="panel-title">Train and Compare Failure Classifiers</div><p class="muted-note">Runs a stratified holdout evaluation on the bundled synthetic dataset. This is a demonstration, not a production risk service.</p><form method="post" class="inline-form"><label>Target column <input name="target" value="machine_failure" required></label><button class="btn" type="submit">Train & Evaluate</button></form>{% if error %}<div class="notice error">{{ error }}</div>{% endif %}{% if result %}<h3>Model comparison</h3><div class="table-wrap"><table><thead><tr><th>Model</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th><th>ROC-AUC</th></tr></thead><tbody>{% for r in result.comparison %}<tr><td>{{ r.model }}</td><td>{{ r.accuracy }}</td><td>{{ r.precision }}</td><td>{{ r.recall }}</td><td>{{ r.f1 }}</td><td>{{ r.roc_auc if r.roc_auc is not none else '—' }}</td></tr>{% endfor %}</tbody></table></div><p class="highlight">Best by F1: <b>{{ result.best.model }}</b> · F1 {{ result.best.f1 }}</p><h3>Confusion matrix</h3><pre>{{ result.confusion_matrix }}</pre><p class="muted-note">{{ result.note }}</p>{% endif %}</article>{% endblock %}
+{% extends 'base.html' %}
+{% block content %}
+<article class="panel">
+  <div class="panel-title">Dynamic Prediction Engine</div>
+  <p class="muted-note">
+    Uses the active uploaded dataset. A binary failure target enables supervised training; otherwise the engine uses anomaly detection and clustering.
+  </p>
+  <form method="post" class="inline-form">
+    <label>Failure target
+      <select name="target">
+        <option value="">Automatic detection</option>
+        {% for column in active_profile_columns %}
+        <option value="{{ column }}" {% if profile and profile.failure_target==column %}selected{% endif %}>{{ column }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button class="btn" type="submit">Train &amp; Evaluate</button>
+  </form>
+  {% if error %}<div class="notice error">{{ error }}</div>{% endif %}
+  {% if result %}
+    <h3>Model Status</h3>
+    <p class="highlight">Status: <b>{{ result.status|upper }}</b> · Mode: <b>{{ result.mode|upper }}</b>{% if result.target %} · Target: <b>{{ result.target }}</b>{% endif %}</p>
+    <p class="muted-note">{{ result.note }}</p>
+  {% if result.comparison %}
+    <h3>Model Evaluation</h3>
+    <div class="table-wrap"><table><thead><tr>
+      <th>Model</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th><th>ROC-AUC</th>
+    </tr></thead><tbody>
+    {% for item in result.comparison %}
+    <tr>
+      <td>{{ item.model }}</td>
+      <td>{{ item.accuracy if item.accuracy is defined else '—' }}</td>
+      <td>{{ item.precision if item.precision is defined else '—' }}</td>
+      <td>{{ item.recall if item.recall is defined else '—' }}</td>
+      <td>{{ item.f1 if item.f1 is defined else '—' }}</td>
+      <td>{{ item.roc_auc if item.roc_auc is defined and item.roc_auc is not none else '—' }}</td>
+    </tr>
+    {% endfor %}
+    </tbody></table></div>
+  {% endif %}
+  {% if result.best %}
+    <p class="highlight">Best by F1: <b>{{ result.best.model }}</b> · F1 {{ result.best.f1 }}</p>
+    <p>Training rows: {{ result.training_rows }} · Evaluation rows: {{ result.evaluation_rows }}</p>
+    <p>Split: {{ result.split_method }}</p>
+  {% endif %}
+  {% if result.confusion_matrix is defined %}
+    <h3>Confusion Matrix</h3><pre>{{ result.confusion_matrix }}</pre>
+  {% endif %}
+  {% if result.machine_predictions %}
+    <h3>Latest Machine-wise Predictions</h3>
+    <div class="table-wrap"><table><thead><tr><th>Machine</th><th>Prediction</th><th>Failure Risk</th><th>Risk Assessment</th></tr></thead><tbody>
+    {% for row in result.machine_predictions %}
+    <tr><td>{{ row.machine_id }}</td><td>{{ 'Failure / 1' if row.prediction==1 else 'Normal / 0' }}</td><td>{{ row.failure_risk }}</td><td>{{ row.risk_category }}</td></tr>
+    {% endfor %}
+    </tbody></table></div>
+  {% endif %}
+  {% if result.anomaly_rows %}
+    <h3>Unsupervised Pattern Assessment</h3>
+    <div class="table-wrap"><table><thead><tr><th>Machine / Row</th><th>Isolation Result</th><th>Anomaly Score</th><th>Cluster</th><th>Assessment</th></tr></thead><tbody>
+    {% for row in result.anomaly_rows[:50] %}
+    <tr><td>{{ row.machine_id }}</td><td>{{ row.isolation_flag }}</td><td>{{ row.anomaly_score }}</td><td>{{ row.cluster if row.cluster is not none else '—' }}</td><td>{{ row.risk_category }}</td></tr>
+    {% endfor %}
+    </tbody></table></div>
+  {% endif %}
+  {% if result.explanations %}
+    <h3>Prediction Explanations</h3>
+    <div class="table-wrap"><table><thead><tr><th>Feature</th><th>Relative Contribution</th><th>Interpretation</th></tr></thead><tbody>
+    {% for item in result.explanations %}
+    <tr><td>{{ item.feature }}</td><td>{{ item.importance if item.importance is not none else '—' }}</td><td>{{ item.explanation }}</td></tr>
+    {% endfor %}
+    </tbody></table></div>
+  {% endif %}
+  {% endif %}
+</article>
+{% endblock %}

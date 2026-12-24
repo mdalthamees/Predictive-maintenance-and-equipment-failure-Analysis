@@ -6,10 +6,10 @@ A Flask-based industrial analytics demonstration that explores machine condition
 Manufacturing teams need a practical way to inspect machine condition data, identify unusual patterns, evaluate failure classifiers and organize preventive work. This project demonstrates an integrated Python workflow while explicitly separating measured data, model estimates and assumptions.
 
 ## Features
-- Seven integrated pages: Overview, Equipment Health, Failure Prediction, Maintenance Plan, Anomaly Detection, Analytics, Reports & Insights.
+- Ten integrated pages: Overview, Equipment Health, Failure Prediction, Dataset Explorer, Model Performance, Maintenance Plan, Smart Alerts, Anomaly Detection, Analytics, and Reports & Insights.
 - CSV and Excel upload, column alias detection, validation summary, conservative cleaning log and preview.
 - Equipment-level failure-label proxy, dataset analytics and sensor-field discovery.
-- Logistic Regression, Random Forest and Gradient Boosting comparison with a stratified holdout split.
+- Logistic Regression, Decision Tree, Random Forest and optional XGBoost comparison with chronological, machine-group-aware or stratified validation as appropriate.
 - Isolation Forest anomaly detection.
 - Evidence-based maintenance recommendations and local CSV maintenance updates.
 - PDF and Excel report exports.
@@ -37,7 +37,7 @@ vercel.json          Vercel routing configuration
 ```
 
 ## Workflow
-Upload CSV/XLSX → detect common column aliases → validate → clean with a visible log → inspect analytics → train classifiers when labelled data is suitable → detect multivariate anomalies → review recommendations → export PDF/XLSX.
+Upload CSV/XLS/XLSX → detect dynamic column roles and machine identifiers → validate and clean → explore the active dataset → train classifiers when labelled data is suitable or use anomaly/K-Means analysis otherwise → review alerts and maintenance recommendations → export PDF/XLSX/PPTX.
 
 ## Dataset
 `data/sample/synthetic_manufacturing.csv` contains 480 generated rows, 12 machine IDs, four equipment types, sensor fields, labelled failure events and downtime. Values are synthetic and only suitable for software demonstration. AI4I 2020 aliases such as `UDI`, `Product ID`, `Type`, `Air temperature [K]`, `Process temperature [K]`, `Rotational speed [rpm]`, `Torque [Nm]`, `Tool wear [min]` and `Machine failure` are recognized where applicable.
@@ -61,7 +61,7 @@ Open http://127.0.0.1:5000.
 - Reports & Insights exports PDF and Excel summaries.
 
 ## Machine-learning evaluation
-The training route compares three suitable baseline classifiers and reports accuracy, precision, recall, F1, ROC-AUC and a confusion matrix. It uses a stratified random holdout split. This is appropriate only when rows can be treated as independent. Repeated machine observations should instead use machine-group-aware validation; temporal records should use chronological validation. The app warns about this assumption. Feature engineering excludes common IDs, timestamps and detected target/failure-type fields to reduce leakage.
+The training route compares available suitable classifiers and reports accuracy, precision, recall, F1, ROC-AUC and a confusion matrix. Time-series records use a chronological holdout. Repeated machines use a machine-group-aware holdout when no reliable timestamp is available. Feature engineering excludes machine identifiers, timestamps and detected target fields to reduce leakage.
 
 ## Health, anomalies and limitations
 The current health score is a transparent binary proxy based on whether any failure label exists for a machine, not a physical degradation model. Engineering limits are not invented. Isolation Forest flags unusual multivariate patterns; an anomaly is not proof of failure. Remaining useful life is not estimated because the bundled dataset does not establish degradation trajectories and failure endpoints adequate for RUL.

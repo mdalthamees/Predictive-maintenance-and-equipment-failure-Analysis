@@ -1,16 +1,37 @@
-from flask import Blueprint, render_template, current_app
-from services.data_loader import read_sample
+from flask import Blueprint, render_template, current_app, request
 from services.analytics_engine import analytics_summary
-import pandas as pd
-import plotly.express as px
+from services.active_dataset import get_active_dataset
+from services.column_detection import filter_by_machine
+from services.dashboard_charts import build_dashboard_charts
+from services.equipment_health import calculate_dynamic_health
+from ml.anomaly_detection import detect_anomalies
 bp=Blueprint('dashboard',__name__)
 @bp.get('/')
 def overview():
-    df=read_sample(current_app.config['SAMPLE_DATA']); s=analytics_summary(df)
-    plot=df.copy(); plot['timestamp']=pd.to_datetime(plot['timestamp'],errors='coerce')
-    trend=plot.dropna(subset=['timestamp']).groupby(plot['timestamp'].dt.date)['machine_failure'].sum().reset_index(name='failures')
-    trend=trend.rename(columns={'timestamp':'date'})
-    fig=px.line(trend,x='date',y='failures',markers=True,template='plotly_dark',title='Failure-labelled records by date')
-    fig.update_layout(paper_bgcolor='rgba(0,0,0,0)',plot_bgcolor='rgba(0,0,0,0)',font_color='#AAB8C8',margin=dict(l=10,r=10,t=45,b=10),height=250)
-    chart=fig.to_html(full_html=False,include_plotlyjs='cdn',config={'displayModeBar':False,'responsive':True})
-    return render_template('dashboard.html',page='Overview',summary=s,df=df.tail(12).to_dict('records'),chart=chart,demo=True)
+    df,active=get_active_dataset(); s=analytics_summary(df)
+    profile=active.get('profile')
+    if profile is None:
+        from services.column_detection import detect_column_profile
+        profile=detect_column_profile(df)
+    if profile:
+        df=filter_by_machine(df,profile,request.args.get('machine'))
+        s=analytics_summary(df,profile)
+    anomaly_rows=detect_anomalies(df,profile)
+    health_rows,_=calculate_dynamic_health(df,profile)
+    charts=build_dashboard_charts(df,profile,health_rows)
+    machine_id=profile.get('machine_id') if profile else None
+    total_machines=int(df[machine_id].nunique()) if machine_id and machine_id in df.columns else len(df)
+    status_counts={row['status']:0 for row in health_rows}
+    for row in health_rows:
+        status_counts[row['status']]=status_counts.get(row['status'],0)+1
+    kpis={
+        'total_machines':total_machines,
+        'total_records':len(df),
+        'healthy_machines':status_counts.get('Green',0),
+        'warning_machines':status_counts.get('Yellow',0),
+        'critical_machines':status_counts.get('Red',0),
+        'detected_anomalies':len(anomaly_rows),
+        'maintenance_machines':sum(1 for row in health_rows if row['status']!='Green')
+    }
+    return render_template('dashboard.html',page='Overview',summary=s,kpis=kpis,
+                           charts=charts,health_rows=health_rows,demo=True)

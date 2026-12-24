@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+{% block content %}
+<article class="panel">
+  <div class="panel-title">Dataset filters</div>
+  <form method="get" class="inline-form">
+    <label>Machine
+      <select name="machine">
+        <option value="">All machines</option>
+        {% for machine in machines %}<option value="{{ machine.value }}" {% if selected_machine==machine.value %}selected{% endif %}>{{ machine.label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Sensor parameter
+      <select name="sensor">
+        <option value="">Automatic sensor</option>
+        {% for sensor in sensors %}<option value="{{ sensor }}" {% if selected_sensor==sensor %}selected{% endif %}>{{ sensor }}</option>{% endfor %}
+      </select>
+    </label>
+    <button class="btn" type="submit">Apply filters</button>
+  </form>
+  <p class="muted-note">Showing {{ filtered_rows }} rows from {{ active.filename }}.</p>
+</article>
+
+<div class="dashboard-kpis">
+  <article><small>Total rows</small><strong>{{ validation.rows }}</strong><span>Filtered records</span></article>
+  <article><small>Total columns</small><strong>{{ validation.columns }}</strong><span>Dataset fields</span></article>
+  <article class="warning"><small>Missing values</small><strong>{{ validation.missing_cells }}</strong><span>Across filtered rows</span></article>
+  <article class="critical"><small>Duplicate records</small><strong>{{ duplicate_count }}</strong><span>Exact duplicates</span></article>
+  <article><small>Numerical columns</small><strong>{{ numerical|length }}</strong><span>Numeric features</span></article>
+  <article><small>Categorical columns</small><strong>{{ categorical|length }}</strong><span>Text or boolean features</span></article>
+</div>
+
+<div class="analytics-grid">
+  {% if charts.quality %}<article class="chart-panel"><div class="chart-plot">{{ charts.quality|safe }}</div></article>{% endif %}
+  {% if charts.missing %}<article class="chart-panel"><div class="chart-plot">{{ charts.missing|safe }}</div></article>{% endif %}
+  {% if charts.distribution %}<article class="chart-panel"><div class="chart-plot">{{ charts.distribution|safe }}</div></article>{% endif %}
+  {% if charts.correlation %}<article class="chart-panel chart-wide"><div class="chart-plot">{{ charts.correlation|safe }}</div></article>{% endif %}
+  {% if charts.sensor_trend %}<article class="chart-panel chart-wide"><div class="chart-plot">{{ charts.sensor_trend|safe }}</div></article>{% endif %}
+</div>
+
+<article class="panel">
+  <div class="panel-title">Dynamic column information</div>
+  <div class="table-wrap"><table><thead><tr><th>Column</th><th>Detected type</th><th>Role</th><th>Missing values</th></tr></thead><tbody>
+  {% for column in preview_columns %}
+  <tr><td><b>{{ column }}</b></td>
+    <td>{% if column in numerical %}Numerical{% elif column in categorical %}Categorical{% elif column in dates %}Date / Timestamp{% else %}Text{% endif %}</td>
+    <td>{% if column==profile.machine_id %}Machine ID{% elif column==profile.machine_name %}Machine name{% elif column==profile.timestamp %}Timestamp{% elif column==profile.failure_target %}Failure target{% elif column in profile.sensor_columns %}Sensor parameter{% else %}Feature{% endif %}</td>
+    <td>{{ validation.missing_by_column.get(column,0) }}</td>
+  </tr>
+  {% endfor %}
+  </tbody></table></div>
+</article>
+
+<article class="panel">
+  <div class="panel-title">Dataset preview</div>
+  <div class="table-wrap"><table><thead><tr>{% for column in preview_columns %}<th>{{ column }}</th>{% endfor %}</tr></thead><tbody>
+  {% for row in preview.to_dict('records') %}<tr>{% for column in preview_columns %}<td>{{ row[column] if row[column] is not none else '' }}</td>{% endfor %}</tr>{% endfor %}
+  </tbody></table></div>
+  <div class="inline-form">
+    <a class="btn" href="{{ url_for('dataset_explorer.dataset_explorer') }}?{% if selected_machine %}machine={{ selected_machine }}&{% endif %}{% if selected_sensor %}sensor={{ selected_sensor }}&{% endif %}export=csv">Export filtered CSV</a>
+    <a class="btn secondary" href="{{ url_for('dataset_explorer.dataset_explorer') }}?{% if selected_machine %}machine={{ selected_machine }}&{% endif %}{% if selected_sensor %}sensor={{ selected_sensor }}&{% endif %}export=xlsx">Export filtered Excel</a>
+  </div>
+</article>
+{% endblock %}

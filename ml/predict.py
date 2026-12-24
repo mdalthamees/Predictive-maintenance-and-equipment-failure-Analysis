@@ -1,5 +1,5 @@
+from .prediction_engine import risk_category as prediction_risk_category
+
+
 def risk_category(probability):
-    if probability>=.85: return 'Critical Risk'
-    if probability>=.65: return 'High Risk'
-    if probability>=.35: return 'Medium Risk'
-    return 'Low Risk'
+    return prediction_risk_category(probability).title()

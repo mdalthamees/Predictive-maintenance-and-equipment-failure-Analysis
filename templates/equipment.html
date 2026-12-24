@@ -1,1 +1,26 @@
-{% extends 'base.html' %}{% block content %}<div class="kpis compact"><article class="kpi blue"><span>▣</span><div><small>Equipment IDs</small><strong>{{ summary.total_equipment }}</strong></div></article><article class="kpi green"><span>♥</span><div><small>Healthy proxy</small><strong>{{ summary.healthy }}</strong></div></article><article class="kpi red"><span>▲</span><div><small>Failure records</small><strong>{{ summary.failure_records }}</strong></div></article></div><article class="panel"><div class="panel-title">Machine-wise Equipment Health</div><p class="muted-note">{{ note }}</p><div class="table-wrap"><table><thead><tr><th>Machine ID</th><th>Records</th><th>Health proxy</th><th>Status</th></tr></thead><tbody>{% for r in rows %}<tr><td>{{ r.machine_id }}</td><td>{{ r.records }}</td><td>{{ r.health_score }}%</td><td><span class="tag {{ 'red-tag' if r.status=='Critical' else 'green-tag' }}">{{ r.status }}</span></td></tr>{% endfor %}</tbody></table></div></article>{% endblock %}
+{% extends 'base.html' %}
+{% block content %}
+<p class="muted-note">{{ note }}</p>
+<div class="analytics-grid equipment-grid">
+  {% if charts.machine_comparison %}<article class="chart-panel chart-wide"><div class="chart-plot">{{ charts.machine_comparison|safe }}</div></article>{% endif %}
+  {% if charts.health_trend %}<article class="chart-panel chart-wide"><div class="chart-plot">{{ charts.health_trend|safe }}</div></article>{% endif %}
+  {% if charts.weakness_severity %}<article class="chart-panel"><div class="chart-plot">{{ charts.weakness_severity|safe }}</div></article>{% endif %}
+</div>
+
+<article class="panel">
+  <div class="panel-title">Machine health assessment</div>
+  <div class="table-wrap"><table><thead><tr><th>Machine</th><th>Machine ID</th><th>Health</th><th>Condition</th><th>Available sensors</th><th>Abnormal parameters</th><th>Operating assessment</th><th>Recommended action</th></tr></thead><tbody>
+  {% for row in rows %}
+  <tr>
+    <td><b>{{ row.machine_name }}</b></td><td>{{ row.machine_id }}</td>
+    <td><b>{{ row.health_score }}%</b></td>
+    <td><span class="condition {{ row.status|lower }}">{{ row.status }}</span></td>
+    <td>{% for sensor in row.available_sensors %}<div>{{ sensor.sensor }}: {{ sensor.reading }} {{ sensor.unit }}</div>{% else %}No sensor readings available{% endfor %}</td>
+    <td>{% for sensor in row.abnormal_parameters %}<span class="weak-tag">{{ sensor }}</span>{% else %}None detected{% endfor %}</td>
+    <td>{% for reason in row.reasons %}<div>{{ reason }}</div>{% endfor %}</td>
+    <td>{{ row.recommended_action }}</td>
+  </tr>
+  {% else %}<tr><td colspan="8">No machine ID could be detected for this dataset.</td></tr>{% endfor %}
+  </tbody></table></div>
+</article>
+{% endblock %}

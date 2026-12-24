@@ -1,1 +1,18 @@
-{% extends 'base.html' %}{% block content %}<article class="panel"><div class="panel-title">⌁ Multivariate Anomaly Detection</div><p class="muted-note">Isolation Forest is fitted to the bundled synthetic sample. An anomaly is an unusual pattern, not proof of equipment failure.</p><div class="table-wrap"><table><thead><tr><th>Machine</th><th>Timestamp</th><th>Sensor pattern</th><th>Score</th><th>Severity</th><th>Method</th></tr></thead><tbody>{% for r in rows %}<tr><td>{{ r.machine_id }}</td><td>{{ r.timestamp }}</td><td>{{ r.sensor }}</td><td>{{ r.score }}</td><td><span class="tag orange-tag">{{ r.severity }}</span></td><td>{{ r.method }}</td></tr>{% else %}<tr><td colspan="6">Insufficient numeric sensor data to detect anomalies.</td></tr>{% endfor %}</tbody></table></div></article>{% endblock %}
+{% extends 'base.html' %}
+{% block content %}
+<p class="muted-note">Weaknesses use the 5th–95th percentile range calculated from the active dataset. Detected values are statistical indications, not verified failures.</p>
+<div class="analytics-grid equipment-grid">
+  {% if charts.weakness_readings %}<article class="chart-panel chart-wide"><div class="chart-plot">{{ charts.weakness_readings|safe }}</div></article>{% endif %}
+  {% if charts.weakness_matrix %}<article class="chart-panel chart-wide"><div class="chart-plot">{{ charts.weakness_matrix|safe }}</div></article>{% endif %}
+  {% if charts.anomaly_distribution %}<article class="chart-panel"><div class="chart-plot">{{ charts.anomaly_distribution|safe }}</div></article>{% endif %}
+</div>
+<article class="panel">
+  <div class="panel-title">Detected operating weaknesses</div>
+  <div class="table-wrap"><table><thead><tr><th>Machine</th><th>Machine ID</th><th>Sensor parameter</th><th>Actual reading</th><th>Statistical reference</th><th>Severity</th><th>Reason</th><th>Recommended action</th></tr></thead><tbody>
+  {% for item in weaknesses %}
+  <tr><td><b>{{ item.machine_name }}</b></td><td>{{ item.machine_id }}</td><td>{{ item.sensor_label }}</td><td>{{ item.actual }}</td><td>{{ item.reference }}</td>
+    <td><span class="condition {{ item.severity|lower }}">{{ item.severity }}</span></td><td>{{ item.reason }}</td><td>{{ item.action }}</td></tr>
+  {% else %}<tr><td colspan="8">No abnormal operating readings detected from the available sensor columns.</td></tr>{% endfor %}
+  </tbody></table></div>
+</article>
+{% endblock %}

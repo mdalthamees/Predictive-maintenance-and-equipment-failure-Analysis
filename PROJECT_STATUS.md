@@ -2,7 +2,7 @@
 
 ## Completed in this build
 
-- Integrated Flask app and seven page routes/templates.
+- Integrated Flask app and ten navigation routes/templates.
 - Reference-inspired dark industrial responsive layout and sidebar.
 - Synthetic manufacturing sample dataset (480 records).
 - CSV/Excel parsing, common column alias detection, validation and basic cleaning log.
@@ -35,11 +35,11 @@ Automated tests are included. Run `pytest -q` locally to execute them. Do not in
 - Dashboard charts include illustrative CSS visual elements and are not all derived time-series plots.
 - No real-time sensor connection or manufacturer-specific thresholds.
 
-## Next steps
+## Integration status
 
-1. Connect uploaded processed dataset to every analytics and ML route in local mode.
-2. Add manual column mapping and Excel sheet selection.
-3. Add Plotly charts generated from processed data.
-4. Add time/group-aware model validation and model artifact lifecycle for local use.
-5. Expand anomaly methods and downloadable per-module exports.
-6. Run full end-to-end tests with representative AI4I and time-series datasets.
+- Uploaded CSV/XLS/XLSX datasets now drive the active-dataset routes.
+- Automatic and manual column mappings are available.
+- Dynamic machine filtering is available across modules.
+- Supervised and unsupervised prediction engines are implemented.
+- Dataset Explorer, Model Performance, Smart Alerts and PPTX reports are integrated.
+- Remaining production limitations are durable storage, concurrency, long-running training, and external backend execution.

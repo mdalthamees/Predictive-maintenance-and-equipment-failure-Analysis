@@ -1,1 +1,45 @@
-{% extends 'base.html' %}{% block content %}<div class="grid two"><article class="panel"><div class="panel-title">⚒ Evidence-led Recommendations</div>{% for r in rows[:15] %}<div class="recommend"><div><b>{{ r.machine_id }}</b><span class="tag {{ 'red-tag' if r.priority=='Critical' else 'orange-tag' if r.priority=='Medium' else 'green-tag' }}">{{ r.priority }}</span></div><p>{{ r.issue }}</p><small>{{ r.action }}</small></div>{% else %}<p>No recommendations can be supported by available fields.</p>{% endfor %}</article><article class="panel"><div class="panel-title">＋ Record Maintenance Update</div><form method="post" class="stack-form"><label>Machine ID<input name="machine_id" required placeholder="M-01"></label><label>Status<select name="status"><option>Planned</option><option>In Progress</option><option>Completed</option><option>Overdue</option></select></label><label>Planned date<input type="date" name="planned_date"></label><label>Notes<textarea name="notes" rows="3"></textarea></label><button class="btn">Save local update</button></form><p class="muted-note">Local CSV storage only. Vercel serverless files may reset between invocations.</p></article></div>{% if updates %}<article class="panel"><div class="panel-title">Saved Maintenance Updates</div><div class="table-wrap"><table><tr><th>Machine</th><th>Status</th><th>Date</th><th>Notes</th></tr>{% for r in updates %}<tr><td>{{ r.machine_id }}</td><td>{{ r.status }}</td><td>{{ r.planned_date }}</td><td>{{ r.notes }}</td></tr>{% endfor %}</table></div></article>{% endif %}{% endblock %}
+{% extends 'base.html' %}
+{% block content %}
+<div class="analytics-grid equipment-grid">
+  {% if charts.priority_distribution %}<article class="chart-panel"><div class="chart-plot">{{ charts.priority_distribution|safe }}</div></article>{% endif %}
+  {% if charts.schedule_timeline %}<article class="chart-panel chart-wide"><div class="chart-plot">{{ charts.schedule_timeline|safe }}</div></article>{% endif %}
+  {% if charts.history_trend %}<article class="chart-panel chart-wide"><div class="chart-plot">{{ charts.history_trend|safe }}</div></article>{% endif %}
+</div>
+
+<div class="grid two">
+  <article class="panel">
+    <div class="panel-title">Machine-wise Maintenance Recommendations</div>
+    {% for item in rows %}
+    <div class="recommend">
+      <div><b>{{ item.machine_name }}</b><small>{{ item.machine_id }}</small>
+        <span class="tag {{ 'red-tag' if item.priority=='Critical' else 'orange-tag' if item.priority in ['High','Medium'] else 'green-tag' }}">{{ item.priority }}</span>
+      </div>
+      <p><b>Inspection:</b> {{ item.inspection }}</p>
+      <p><b>Corrective action:</b> {{ item.corrective_action }}</p>
+      <small>{% if item.upcoming_maintenance %}Upcoming maintenance: {{ item.upcoming_maintenance }}{% else %}No upcoming maintenance date is available in the dataset.{% endif %}</small>
+      {% if item.overdue_maintenance %}<p><b>Overdue:</b> {{ item.overdue_maintenance }}</p>{% endif %}
+    </div>
+    {% else %}<p>No machine-wise maintenance recommendations can be supported by the active dataset.</p>{% endfor %}
+  </article>
+  <article class="panel">
+    <div class="panel-title">Record Maintenance Update</div>
+    <form method="post" class="stack-form">
+      <label>Machine ID<input name="machine_id" required></label>
+      <label>Status<select name="status"><option>Planned</option><option>In Progress</option><option>Completed</option><option>Overdue</option></select></label>
+      <label>Planned date<input type="date" name="planned_date"></label>
+      <label>Notes<textarea name="notes" rows="3"></textarea></label>
+      <button class="btn">Save local update</button>
+    </form>
+    <p class="muted-note">Only user-recorded updates are stored. Local CSV storage may not persist on serverless deployments.</p>
+  </article>
+</div>
+
+<article class="panel">
+  <div class="panel-title">Maintenance History</div>
+  {% if updates %}
+  <div class="table-wrap"><table><thead><tr><th>Machine</th><th>Status</th><th>Date</th><th>Notes</th></tr></thead><tbody>
+  {% for update in updates %}<tr><td>{{ update.machine_id }}</td><td>{{ update.status }}</td><td>{{ update.planned_date or 'Not supplied' }}</td><td>{{ update.notes or '—' }}</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="muted-note">No maintenance history has been recorded.</p>{% endif %}
+</article>
+{% endblock %}
