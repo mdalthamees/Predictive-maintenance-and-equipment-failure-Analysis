@@ -1,0 +1,28 @@
+[project]
+name = "predictive-maintenance-equipment-analysis"
+version = "0.1.0"
+description = "Flask-based predictive maintenance and equipment failure analytics demo"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "Flask>=3.0,<4",
+    "joblib>=1.3,<2",
+    "numpy>=1.24,<3",
+    "openpyxl>=3.1,<4",
+    "pandas>=2.0,<3",
+    "plotly>=5.18,<7",
+    "python-pptx>=1.0,<2",
+    "reportlab>=4,<5",
+    "scikit-learn>=1.3,<2",
+    "xlrd>=2.0,<3",
+    "xgboost>=2.0,<3",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8,<9",
+    "xlwt>=1.3,<2",
+]
+
+[tool.uv]
+package = false

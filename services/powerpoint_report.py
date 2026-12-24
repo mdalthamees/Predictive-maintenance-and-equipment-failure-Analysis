@@ -3,11 +3,14 @@ from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
+import numpy as np
 import plotly.express as px
 import plotly.graph_objects as go
 from flask import current_app
 
 from pptx import Presentation
+from pptx.chart.data import CategoryChartData, XyChartData
+from pptx.enum.chart import XL_CHART_TYPE
 from pptx.util import Inches,Pt
 from pptx.dml.color import RGBColor
 from pptx.enum.text import PP_ALIGN
@@ -42,17 +45,6 @@ SLIDE_TITLES=[
     'Maintenance Recommendations',
     'Conclusion'
 ]
-
-
-def _chart_image(fig,width=1200,height=620):
-    fig.update_layout(template='plotly_white',paper_bgcolor='white',plot_bgcolor='white',
-                      font={'family':'Arial','size':14,'color':'#263746'},
-                      margin={'l':60,'r':30,'t':55,'b':55})
-    try:
-        image=fig.to_image(format='png',width=width,height=height,scale=2)
-        return BytesIO(image)
-    except Exception:
-        return None
 
 
 def _set_background(slide):
@@ -145,9 +137,129 @@ def _add_kpis(slide,kpis,top=1.05,left=0.55,width=12.2,height=1.25):
 
 
 def _add_image_or_text(slide,fig,title,body=None):
-    image=_chart_image(fig)
-    if image:
-        slide.shapes.add_picture(image,Inches(.75),Inches(1.12),width=Inches(11.85),height=Inches(5.65))
+    traces=list(fig.data)
+    heatmap=next((trace for trace in traces if trace.type=='heatmap'),None)
+    if heatmap is not None and heatmap.z is not None:
+        x_values=list(heatmap.x) if heatmap.x is not None else []
+        y_values=list(heatmap.y) if heatmap.y is not None else []
+        matrix=[list(row) for row in heatmap.z]
+        rows=[
+            [y_values[index] if index<len(y_values) else index, *values]
+            for index,values in enumerate(matrix)
+        ]
+        _add_table(
+            slide,
+            [title, *(str(value) for value in x_values)],
+            rows,
+            top=1.35,
+            left=.75,
+            width=11.85,
+            max_rows=14,
+        )
+        return
+
+    chart_type=None
+    chart_data=None
+    if traces and all(trace.type in {'bar','histogram'} for trace in traces):
+        categories=[]
+        series_values=[]
+        series_names=[]
+        if all(trace.type=='histogram' for trace in traces):
+            for trace in traces:
+                values=pd.to_numeric(pd.Series(trace.x),errors='coerce').dropna().to_numpy()
+                if not len(values):
+                    continue
+                bins=min(max(int(trace.nbinsx or 20),1),20)
+                counts,edges=np.histogram(values,bins=bins)
+                categories=[f'{edges[index]:.2f}-{edges[index+1]:.2f}' for index in range(len(counts))]
+                series_values.append(counts.tolist())
+                series_names.append(trace.name or title)
+            chart_type=XL_CHART_TYPE.COLUMN_CLUSTERED
+        else:
+            horizontal=traces[0].orientation=='h'
+            for trace in traces:
+                category_values=trace.y if horizontal else trace.x
+                value_values=trace.x if horizontal else trace.y
+                if category_values is None or value_values is None:
+                    continue
+                values=pd.to_numeric(pd.Series(value_values),errors='coerce')
+                valid=values.notna()
+                current_categories=[str(value) for value,keep in zip(category_values,valid) if keep]
+                current_values=values.loc[valid].tolist()
+                if not categories:
+                    categories=current_categories
+                elif current_categories!=categories:
+                    continue
+                series_values.append(current_values)
+                series_names.append(trace.name or title)
+            chart_type=XL_CHART_TYPE.BAR_CLUSTERED if horizontal else XL_CHART_TYPE.COLUMN_CLUSTERED
+        if categories and series_values:
+            chart_data=CategoryChartData()
+            chart_data.categories=categories
+            for name,values in zip(series_names,series_values):
+                chart_data.add_series(name,values)
+    elif traces and all(trace.type=='scatter' for trace in traces):
+        xy_data=XyChartData()
+        xy_series_count=0
+        category_data=None
+        category_values=None
+        category_series_count=0
+        for trace in traces:
+            if trace.x is None or trace.y is None:
+                continue
+            x_values=pd.to_numeric(pd.Series(trace.x),errors='coerce')
+            y_values=pd.to_numeric(pd.Series(trace.y),errors='coerce')
+            valid_y=y_values.notna()
+            valid_xy=x_values.notna() & valid_y
+            if not valid_y.any():
+                continue
+            if valid_xy.sum()==valid_y.sum():
+                series=xy_data.add_series(trace.name or title)
+                xy_series_count+=1
+                for x_value,y_value in zip(x_values[valid_xy],y_values[valid_xy]):
+                    series.add_data_point(float(x_value),float(y_value))
+            else:
+                categories=[str(value) for value,keep in zip(trace.x,valid_y) if keep]
+                values=y_values.loc[valid_y].tolist()
+                if category_values is None:
+                    category_values=categories
+                    category_data=CategoryChartData()
+                    category_data.categories=categories
+                elif categories!=category_values:
+                    continue
+                category_data.add_series(trace.name or title,values)
+                category_series_count+=1
+        if xy_series_count:
+            chart_data=xy_data
+            chart_type=XL_CHART_TYPE.XY_SCATTER
+        elif category_series_count:
+            chart_data=category_data
+            chart_type=XL_CHART_TYPE.LINE
+
+    if chart_data is not None and chart_type is not None:
+        chart=slide.shapes.add_chart(
+            chart_type,
+            Inches(.75),
+            Inches(1.12),
+            Inches(11.85),
+            Inches(5.65),
+            chart_data,
+        ).chart
+        chart.chart_style=10
+        chart.has_title=True
+        chart.chart_title.text_frame.text=title
+        chart.has_legend=len(chart.series)>1
+        return
+
+    if traces:
+        trace=traces[0]
+        categories=trace.x if trace.x is not None else []
+        values=trace.y if trace.y is not None else []
+        rows=[(str(category),str(value)) for category,value in zip(categories,values)]
+        if rows:
+            _add_table(slide,['Category','Value'],rows,top=1.35,left=.75,width=11.85,max_rows=14)
+            return
+
     else:
         box=slide.shapes.add_textbox(Inches(.75),Inches(1.35),Inches(11.8),Inches(5.2))
         frame=box.text_frame
@@ -157,6 +269,16 @@ def _add_image_or_text(slide,fig,title,body=None):
         paragraph.font.name='Arial'
         paragraph.font.size=Pt(18)
         paragraph.font.color.rgb=NAVY
+        return
+
+    box=slide.shapes.add_textbox(Inches(.75),Inches(1.35),Inches(11.8),Inches(5.2))
+    frame=box.text_frame
+    frame.clear()
+    paragraph=frame.paragraphs[0]
+    paragraph.text=body or f'{title} data could not be represented as a PowerPoint chart.'
+    paragraph.font.name='Arial'
+    paragraph.font.size=Pt(18)
+    paragraph.font.color.rgb=NAVY
 
 
 def _add_table(slide,headers,rows,top=2.35,left=.55,width=12.2,max_rows=12):

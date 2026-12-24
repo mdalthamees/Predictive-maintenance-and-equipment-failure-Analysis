@@ -6,7 +6,10 @@ from pptx import Presentation
 
 def test_report_downloads():
  c=create_app({'TESTING':True}).test_client()
- assert c.get('/reports/pdf').status_code==200
+ pdf=c.get('/reports/pdf')
+ assert pdf.status_code==200
+ assert pdf.mimetype=='application/pdf'
+ assert pdf.data.startswith(b'%PDF')
  assert c.get('/reports/excel').status_code==200
 
 def test_powerpoint_report_download_and_integrity():
@@ -26,3 +29,4 @@ def test_powerpoint_report_download_and_integrity():
  text='\n'.join(shape.text for slide in ppt.slides for shape in slide.shapes if hasattr(shape,'text_frame'))
  for title in titles:
   assert title in text
+ assert sum(shape.has_chart for slide in ppt.slides for shape in slide.shapes)>=3

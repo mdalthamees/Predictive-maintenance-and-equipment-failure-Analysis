@@ -12,7 +12,7 @@ Manufacturing teams need a practical way to inspect machine condition data, iden
 - Logistic Regression, Decision Tree, Random Forest and optional XGBoost comparison with chronological, machine-group-aware or stratified validation as appropriate.
 - Isolation Forest anomaly detection.
 - Evidence-based maintenance recommendations and local CSV maintenance updates.
-- PDF and Excel report exports.
+- PDF, Excel and PowerPoint report exports.
 - Dark industrial responsive UI based on the supplied reference image.
 
 ## Technology stack
@@ -32,7 +32,9 @@ templates/           Jinja2 page templates
 tests/               Automated tests
 app.py               Local Flask entry point
 config.py            Application configuration
-requirements.txt     Python dependencies
+pyproject.toml      Python dependencies and supported runtime
+uv.lock             Cross-platform resolved dependency lock
+requirements.txt    Pip-compatible runtime dependency export
 vercel.json          Vercel routing configuration
 ```
 
@@ -44,13 +46,14 @@ Upload CSV/XLS/XLSX → detect dynamic column roles and machine identifiers → 
 
 ## Installation (local full mode)
 ```bash
-python -m venv .venv
-# Windows: .venv\Scripts\activate
-# macOS/Linux: source .venv/bin/activate
-pip install -r requirements.txt
-python app.py
+uv sync
+uv run python app.py
 ```
 Open http://127.0.0.1:5000.
+Use `uv sync --all-groups` to install test tools.
+
+PowerPoint charts are native editable charts and PDF charts use ReportLab. Kaleido
+and a local Chrome/Chromium installation are not required for report generation.
 
 ## Use the application
 - Navigate through the persistent sidebar.
@@ -58,7 +61,7 @@ Open http://127.0.0.1:5000.
 - Failure Prediction trains against the bundled demo dataset in this release. It requires a binary labelled target with enough examples.
 - Anomaly Detection uses Isolation Forest on numeric sensor columns.
 - Maintenance Plan allows local CSV status updates.
-- Reports & Insights exports PDF and Excel summaries.
+- Reports & Insights exports PDF, Excel and PowerPoint summaries.
 
 ## Machine-learning evaluation
 The training route compares available suitable classifiers and reports accuracy, precision, recall, F1, ROC-AUC and a confusion matrix. Time-series records use a chronological holdout. Repeated machines use a machine-group-aware holdout when no reliable timestamp is available. Feature engineering excludes machine identifiers, timestamps and detected target fields to reduce leakage.
