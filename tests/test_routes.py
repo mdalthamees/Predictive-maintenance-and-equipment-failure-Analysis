@@ -8,6 +8,22 @@ def test_all_pages():
  for path in ['/','/equipment','/prediction','/dataset-explorer','/model-performance','/maintenance','/alerts','/anomalies','/analytics','/reports']:
   r=c.get(path); assert r.status_code==200, path
 
+def test_prediction_page_shows_failure_risk_bar_chart(monkeypatch):
+ from routes import prediction as prediction_route
+ monkeypatch.setattr(prediction_route,'train_compare',lambda *args,**kwargs:{
+  'status':'trained',
+  'mode':'supervised',
+  'machine_predictions':[
+   {'machine_id':'M1','prediction':0,'failure_risk':0.2,'risk_category':'Low risk'},
+   {'machine_id':'M2','prediction':1,'failure_risk':0.8,'risk_category':'High risk'},
+  ],
+ })
+ response=create_app({'TESTING':True}).test_client().post('/prediction')
+ assert response.status_code==200
+ assert b'Failure Risk by Machine' in response.data
+ assert b'Plotly.newPlot' in response.data
+ assert b'Latest Machine-wise Predictions' in response.data
+
 def test_dynamic_dataset_upload_replaces_active_dataset():
  app=create_app({'TESTING':True})
  app.config['UPLOAD_FOLDER']='data/uploads'

@@ -48,6 +48,9 @@
   {% endif %}
   {% if result.machine_predictions %}
     <h3>Latest Machine-wise Predictions</h3>
+    {% if charts.failure_risk %}
+    <div class="chart-panel chart-wide"><div class="chart-plot">{{ charts.failure_risk|safe }}</div></div>
+    {% endif %}
     <div class="table-wrap"><table><thead><tr><th>Machine</th><th>Prediction</th><th>Failure Risk</th><th>Risk Assessment</th></tr></thead><tbody>
     {% for row in result.machine_predictions %}
     <tr><td>{{ row.machine_id }}</td><td>{{ 'Failure / 1' if row.prediction==1 else 'Normal / 0' }}</td><td>{{ row.failure_risk }}</td><td>{{ row.risk_category }}</td></tr>
