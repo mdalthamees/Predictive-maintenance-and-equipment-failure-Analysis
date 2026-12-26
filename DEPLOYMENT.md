@@ -16,10 +16,20 @@
 1. Push the project to GitHub.
 2. Sign in to Vercel and choose **Add New → Project**.
 3. Import the GitHub repository.
-4. Keep the repository root as the project root. The included `vercel.json` routes requests to `api/index.py`, which exports the Flask app for Vercel's Python builder. The `requirements.txt` file is a pip-compatible export of the locked runtime dependencies.
+4. Keep the repository root as the project root. The included `vercel.json` routes requests to `api/index.py`, which exports the Flask app for Vercel's Python builder. The `requirements.txt` file is a pip-compatible export of the locked runtime dependencies. `.vercelignore` excludes tests, local caches, generated uploads/models/reports and documentation while retaining the templates, static UI assets and bundled demo dataset.
 5. Select Python 3.12 in the deployment settings and set a strong `SECRET_KEY` environment variable.
 6. Deploy. No API keys or paid external services are required.
 7. Open the generated deployment URL and verify all ten navigation pages and report downloads.
+
+The project uses the CPU-only `xgboost-cpu` distribution, which provides the
+usual `xgboost` Python API without pulling in the 336 MB Linux NVIDIA NCCL
+wheel. Regenerate the committed resolver and Vercel pip export together after
+dependency changes:
+
+```bash
+uv lock
+uv export --locked --format requirements.txt --no-hashes --no-dev --no-emit-project --no-annotate --output-file requirements.txt
+```
 
 ## Free-plan and serverless limitations
 Vercel functions are stateless/ephemeral. Do not rely on uploaded datasets, model files, generated reports, local CSV maintenance changes or in-memory objects surviving another invocation. The deployed app is a lightweight demonstration using the bundled synthetic sample. Full dataset upload, large Pandas operations, training, and durable maintenance records belong in local mode. Request size, execution duration, memory and build limits apply on the Hobby plan and can change; check Vercel's current plan documentation before deployment. This project does not promise unlimited free execution.
