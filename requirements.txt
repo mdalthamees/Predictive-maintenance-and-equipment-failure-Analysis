@@ -16,7 +16,6 @@ narwhals==2.31.0 ; python_full_version >= '3.11'
 numpy==2.2.6 ; python_full_version < '3.11'
 numpy==2.4.6 ; python_full_version == '3.11.*'
 numpy==2.5.5 ; python_full_version >= '3.12'
-nvidia-nccl-cu12==2.32.7 ; platform_machine != 'aarch64' and sys_platform == 'linux'
 openpyxl==3.1.5
 packaging==26.4
 pandas==2.3.3
@@ -39,6 +38,7 @@ threadpoolctl==3.8.0
 typing-extensions==4.16.0
 tzdata==2026.6
 werkzeug==3.1.9
-xgboost==2.1.4
+xgboost-cpu==3.2.0 ; python_full_version < '3.12'
+xgboost-cpu==3.5.0 ; python_full_version >= '3.12'
 xlrd==2.0.2
 xlsxwriter==3.3.7
