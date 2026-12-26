@@ -1,18 +1,17 @@
-from flask import Blueprint, render_template, current_app, request
+from flask import Blueprint, render_template, request
 from services.analytics_engine import analytics_summary
-from services.active_dataset import get_active_dataset
-from services.column_detection import filter_by_machine
+from services.active_dataset import get_active_dataset, get_active_profile
+from services.column_detection import filter_by_machine, get_unique_machines
 from services.dashboard_charts import build_dashboard_charts
 from services.equipment_health import calculate_dynamic_health
 from ml.anomaly_detection import detect_anomalies
 bp=Blueprint('dashboard',__name__)
+
 @bp.get('/')
 def overview():
     df,active=get_active_dataset(); s=analytics_summary(df)
-    profile=active.get('profile')
-    if profile is None:
-        from services.column_detection import detect_column_profile
-        profile=detect_column_profile(df)
+    profile=get_active_profile(df,active)
+    machine_options=get_unique_machines(df,profile) if profile else []
     if profile:
         df=filter_by_machine(df,profile,request.args.get('machine'))
         s=analytics_summary(df,profile)
@@ -34,4 +33,5 @@ def overview():
         'maintenance_machines':sum(1 for row in health_rows if row['status']!='Green')
     }
     return render_template('dashboard.html',page='Overview',summary=s,kpis=kpis,
-                           charts=charts,health_rows=health_rows,demo=True)
+                           charts=charts,health_rows=health_rows,demo=True,
+                           machine_options=machine_options)

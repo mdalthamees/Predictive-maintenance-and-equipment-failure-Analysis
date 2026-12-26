@@ -9,24 +9,46 @@
 </section>
 
 <div class="dashboard-kpis">
-  <article><small>Total machines</small><strong>{{ kpis.total_machines }}</strong><span>Unique assets</span></article>
-  <article><small>Total records</small><strong>{{ kpis.total_records }}</strong><span>Dataset rows</span></article>
-  <article class="healthy"><small>Healthy machines</small><strong>{{ kpis.healthy_machines }}</strong><span>Green condition</span></article>
-  <article class="warning"><small>Warning machines</small><strong>{{ kpis.warning_machines }}</strong><span>Review required</span></article>
-  <article class="critical"><small>Critical machines</small><strong>{{ kpis.critical_machines }}</strong><span>Immediate attention</span></article>
-  <article><small>Detected anomalies</small><strong>{{ kpis.detected_anomalies }}</strong><span>Statistical patterns</span></article>
-  <article><small>Require maintenance</small><strong>{{ kpis.maintenance_machines }}</strong><span>Warning or critical</span></article>
+  <article class="kpi-machine"><div class="kpi-copy"><small>Total machines</small><strong>{{ kpis.total_machines }}</strong><span>Unique assets</span></div><svg class="kpi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h11v9H4zM7 9V6h5v3m3 3h3l2 2v4h-5M7 18v2m7-2v2m-7-7h4m7 4h.01"/><circle cx="18" cy="7" r="3"/><path d="m18 5.5.5 1.5 1.5.5-1.5.5-.5 1.5-.5-1.5-1.5-.5 1.5-.5z"/></svg></article>
+  <article class="kpi-records"><div class="kpi-copy"><small>Total records</small><strong>{{ kpis.total_records }}</strong><span>Dataset rows</span></div><svg class="kpi-icon" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5m-16 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg></article>
+  <article class="healthy"><div class="kpi-copy"><small>Healthy machines</small><strong>{{ kpis.healthy_machines }}</strong><span>Green condition</span></div><svg class="kpi-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m7.5 12.5 3 3 6-7"/></svg></article>
+  <article class="warning"><div class="kpi-copy"><small>Warning machines</small><strong>{{ kpis.warning_machines }}</strong><span>Review required</span></div><svg class="kpi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 22 20H2z"/><path d="M12 9v5m0 3h.01"/></svg></article>
+  <article class="critical"><div class="kpi-copy"><small>Critical machines</small><strong>{{ kpis.critical_machines }}</strong><span>Immediate attention</span></div><svg class="kpi-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 4h.01"/></svg></article>
+  <article class="kpi-anomalies"><div class="kpi-copy"><small>Detected anomalies</small><strong>{{ kpis.detected_anomalies }}</strong><span>Statistical patterns</span></div><svg class="kpi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h3l2-6 4 12 3-9 2 3h4"/></svg></article>
+  <article class="kpi-maintenance"><div class="kpi-copy"><small>Require maintenance</small><strong>{{ kpis.maintenance_machines }}</strong><span>Warning or critical</span></div><svg class="kpi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a5 5 0 0 0-6.4 6.4L3 18l3 3 5.3-5.3a5 5 0 0 0 6.4-6.4L14 13l-3-3z"/></svg></article>
 </div>
 
-<div class="analytics-grid">
-  {% if charts.health_status %}
-  <article class="chart-panel"><div class="chart-plot">{{ charts.health_status|safe }}</div></article>
-  {% endif %}
-  {% if charts.sensor_histogram %}
-  <article class="chart-panel"><div class="chart-plot">{{ charts.sensor_histogram|safe }}</div></article>
-  {% endif %}
-  {% if charts.sensor_trend %}
-  <article class="chart-panel chart-wide"><div class="chart-plot">{{ charts.sensor_trend|safe }}</div></article>
-  {% endif %}
+<div class="overview-visual-grid">
+  <section class="machine-live-section" aria-labelledby="machine-live-title">
+    <div class="machine-live-header">
+      <h2 id="machine-live-title"><span aria-hidden="true">▣</span> Machine Live Operation</h2>
+      <span class="video-live-status"><i></i> LIVE VIEW</span>
+    </div>
+    <video class="machine-live-player" src="{{ url_for('static', filename='videos/machine_operation.mp4') }}" autoplay loop muted playsinline preload="metadata" aria-label="Decorative machine operation video">
+    Your browser does not support MP4 or WebM video playback.
+    </video>
+    <p class="machine-video-error" role="status" hidden>Machine operation video is currently unavailable.</p>
+  </section>
+
+  <div class="overview-chart-stack">
+    {% if charts.health_status %}
+    <article class="chart-panel"><div class="chart-plot">{{ charts.health_status|safe }}</div></article>
+    {% endif %}
+    {% if charts.sensor_histogram %}
+    <article class="chart-panel"><div class="chart-plot">{{ charts.sensor_histogram|safe }}</div></article>
+    {% endif %}
+  </div>
 </div>
+
+{% if charts.sensor_trend %}
+<div class="analytics-grid">
+  <article class="chart-panel chart-wide"><div class="chart-plot">{{ charts.sensor_trend|safe }}</div></article>
+</div>
+{% endif %}
+<script>
+  document.querySelector('.machine-live-player').addEventListener('error', function () {
+    this.hidden = true;
+    document.querySelector('.machine-video-error').hidden = false;
+  });
+</script>
 {% endblock %}

@@ -16,7 +16,11 @@
     <a class="nav-link {% if request.endpoint==endpoint %}active{% endif %}" href="{{ url_for(endpoint) }}"><span>{{ ico }}</span>{{ label }}</a>
   {% endfor %}
   </nav>
-  <div class="factory-art" aria-hidden="true"><span>Industrial<br>Analytics</span></div>
+  <div class="factory-art" aria-hidden="true">
+    <video autoplay muted loop playsinline preload="metadata">
+      <source src="{{ url_for('static',filename='videos/industrial_alert_status_animation.mp4') }}" type="video/mp4">
+    </video>
+  </div>
   <div class="side-status"><i></i> System Online<small>{{ active_dataset.filename if active_dataset else 'DEMO ENVIRONMENT' }}</small></div>
 </aside>
 <main class="main">

@@ -27,6 +27,8 @@ def test_dashboard_charts_use_supported_dataset_values():
     assert 'health_status' in charts
     assert 'sensor_histogram' in charts
     assert 'sensor_trend' in charts
+    assert 'height:210px' in charts['health_status']
+    assert 'height:210px' in charts['sensor_histogram']
 
 
 def test_health_and_weakness_detection_multiple_machines():

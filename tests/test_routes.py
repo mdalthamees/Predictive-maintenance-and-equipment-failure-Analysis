@@ -84,3 +84,45 @@ def test_manual_column_mapping_and_machine_filter():
  assert response.status_code==200
  assert b'Conveyor Line' in response.data
  assert b'<td>Hydraulic Press</td>' not in response.data
+
+def test_overview_shows_decorative_autoplay_video_and_chart_layout():
+ response=create_app({'TESTING':True}).test_client().get('/')
+ assert response.status_code==200
+ assert b'Machine Live Operation' in response.data
+ assert b'autoplay' in response.data
+ assert b'loop' in response.data
+ assert b'muted' in response.data
+ assert b'controls' not in response.data
+ assert b'Upload Video' not in response.data
+ assert b'name="video"' not in response.data
+ assert b'static/videos/machine_operation.mp4' in response.data
+ assert response.data.count(b'class="kpi-icon"')==7
+ assert b'overview-visual-grid' in response.data
+ assert response.data.index(b'Machine Live Operation') < response.data.index(b'Machine Health Status')
+ assert response.data.index(b'Machine Health Status') < response.data.index(b'Air Temperature Distribution')
+
+def test_machine_operation_video_is_served_as_static_asset():
+ response=create_app({'TESTING':True}).test_client().get('/static/videos/machine_operation.mp4',
+                                                          headers={'Range':'bytes=0-7'})
+ assert response.status_code==206
+ assert response.mimetype=='video/mp4'
+ assert response.data[4:8]==b'ftyp'
+
+def test_sidebar_uses_muted_looping_alert_video_without_controls():
+ client=create_app({'TESTING':True}).test_client()
+ response=client.get('/')
+ assert response.status_code==200
+ sidebar=response.data.split(b'<div class="factory-art"',1)[1].split(b'</div>',1)[0]
+ assert b'autoplay' in sidebar
+ assert b'muted' in sidebar
+ assert b'loop' in sidebar
+ assert b'playsinline' in sidebar
+ assert b'controls' not in sidebar
+ assert b'Industrial<br>Analytics' not in sidebar
+ assert b'industrial_alert_status_animation.mp4' in sidebar
+
+ video=client.get('/static/videos/industrial_alert_status_animation.mp4',
+                  headers={'Range':'bytes=0-7'})
+ assert video.status_code==206
+ assert video.mimetype=='video/mp4'
+ assert video.data[4:8]==b'ftyp'

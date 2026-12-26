@@ -50,8 +50,8 @@ def _layout(fig,height=330):
     return fig
 
 
-def chart_html(fig,title):
-    fig=_layout(fig)
+def chart_html(fig,title,height=330):
+    fig=_layout(fig,height=height)
     fig.update_layout(title={'text':title,'x':0.02,'xanchor':'left','font':{'size':16,'color':'#263746'}})
     return fig.to_html(full_html=False,include_plotlyjs='cdn',config=PLOT_CONFIG)
 
@@ -81,7 +81,8 @@ def build_dashboard_charts(df,profile,health_rows=None):
             fig=px.bar(counts,x='Condition',y='Machines',color='Condition',
                        color_discrete_map={'Green':COLORS['healthy'],'Yellow':COLORS['warning'],'Red':COLORS['critical']},
                        text='Machines',labels={'Machines':'Machine count'})
-            charts['health_status']=chart_html(fig,'Machine Health Status')
+            fig.update_xaxes(title_text=None)
+            charts['health_status']=chart_html(fig,'Machine Health Status',height=210)
 
     numeric=numeric_columns(df,profile)
     timestamp=profile.get('timestamp') if profile else None
@@ -93,7 +94,7 @@ def build_dashboard_charts(df,profile,health_rows=None):
         unit=_unit(column)
         fig=px.histogram(df,x=column,nbins=30,opacity=.85,color_discrete_sequence=[COLORS['primary']],
                          labels={column:f"{_title_label(column)} ({unit})" if unit else _title_label(column)})
-        charts['sensor_histogram']=chart_html(fig,f"{_title_label(column)} Distribution")
+        charts['sensor_histogram']=chart_html(fig,f"{_title_label(column)} Distribution",height=210)
 
     if timestamp and timestamp in df.columns and numeric:
         trend=df[[timestamp,numeric[0]]].copy()
