@@ -25,10 +25,15 @@ def maintenance():
  if profile:
   df=filter_by_machine(df,profile,request.args.get('machine'))
  dataset_id=active['id'] or 'synthetic-demo'
- path=Path(current_app.config['PROCESSED_FOLDER'])/dataset_id/'maintenance_status.csv'; path.parent.mkdir(parents=True,exist_ok=True)
+ path=Path(current_app.config['PROCESSED_FOLDER'])/dataset_id/'maintenance_status.csv'
  if request.method=='POST':
-  pd.DataFrame([{'machine_id':request.form.get('machine_id'),'status':request.form.get('status'),'planned_date':request.form.get('planned_date'),'notes':request.form.get('notes','')}]).to_csv(path,mode='a',header=not path.exists(),index=False)
-  flash('Maintenance update saved to local CSV. Serverless deployments may not retain this file.','success'); return redirect(url_for('maintenance.maintenance'))
+  try:
+   path.parent.mkdir(parents=True,exist_ok=True)
+   pd.DataFrame([{'machine_id':request.form.get('machine_id'),'status':request.form.get('status'),'planned_date':request.form.get('planned_date'),'notes':request.form.get('notes','')}]).to_csv(path,mode='a',header=not path.exists(),index=False)
+   flash('Maintenance update saved to local CSV. Serverless deployments may not retain this file.','success')
+  except Exception as exc:
+   flash(f'Maintenance update could not be saved: {exc}','error')
+  return redirect(url_for('maintenance.maintenance'))
  if path.exists(): updates=pd.read_csv(path).to_dict('records')
  else: updates=[]
  engine_path=Path(current_app.config['PROCESSED_FOLDER'])/active['id']/'prediction_engine.joblib' if active['id'] else None

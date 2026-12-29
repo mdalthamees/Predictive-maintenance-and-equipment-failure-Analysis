@@ -8,6 +8,21 @@ def test_all_pages():
  for path in ['/','/equipment','/prediction','/dataset-explorer','/model-performance','/maintenance','/alerts','/anomalies','/analytics','/reports']:
   r=c.get(path); assert r.status_code==200, path
 
+def test_maintenance_page_and_update_work_without_read_only_repo_errors(tmp_path):
+ app=create_app({'TESTING':True})
+ app.config['PROCESSED_FOLDER']=str(tmp_path)
+ client=app.test_client()
+ response=client.get('/maintenance')
+ assert response.status_code==200
+ response=client.post('/maintenance',data={
+  'machine_id':'M1',
+  'status':'Planned',
+  'planned_date':'2026-12-30',
+  'notes':'Inspect vibration',
+ })
+ assert response.status_code==302
+ assert (tmp_path/'synthetic-demo'/ 'maintenance_status.csv').exists()
+
 def test_prediction_page_shows_failure_risk_bar_chart(monkeypatch):
  from routes import prediction as prediction_route
  monkeypatch.setattr(prediction_route,'train_compare',lambda *args,**kwargs:{
