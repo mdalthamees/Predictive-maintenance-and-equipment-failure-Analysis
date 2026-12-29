@@ -26,17 +26,16 @@
 <main class="main">
   <header class="topbar">
     <div><div class="eyebrow">PREDICTIVE MAINTENANCE PLATFORM</div><b>Predictive Maintenance Dashboard</b><small>Monitor. Predict. Prevent.</small></div>
+    {% if machine_options %}
     <div class="profile">
-      {% if machine_options %}
       <form method="get" class="machine-filter">
         <label><small>Machine</small><select name="machine" onchange="this.form.submit()">
           <option value="">All machines</option>
           {% for machine in machine_options %}<option value="{{ machine.value }}" {% if selected_machine==machine.value %}selected{% endif %}>{{ machine.label }}</option>{% endfor %}
         </select></label>
       </form>
-      {% endif %}
-      <span class="notify">♧ <sup>3</sup></span><span class="avatar">AD</span><b>Admin⌄</b>
     </div>
+    {% endif %}
   </header>
   <section class="content">
     {% with messages=get_flashed_messages(with_categories=true) %}

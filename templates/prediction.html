@@ -1,9 +1,9 @@
-{% extends 'base.html' %}
+﻿{% extends 'base.html' %}
 {% block content %}
 <article class="panel">
   <div class="panel-title">Dynamic Prediction Engine</div>
   <p class="muted-note">
-    Uses the active uploaded dataset. Select any binary target column for supervised training; outcome and status columns are excluded from model inputs to prevent target leakage. Without a binary target, the engine uses anomaly detection and clustering.
+    Uses the active dataset. Select a binary failure target for supervised prediction, or use automatic detection for anomaly scoring.
   </p>
   <form method="post" class="inline-form">
     <label>Failure target
@@ -18,58 +18,13 @@
   </form>
   {% if error %}<div class="notice error">{{ error }}</div>{% endif %}
   {% if result %}
-    <h3>Model Status</h3>
     <p class="highlight">Status: <b>{{ result.status|upper }}</b> · Mode: <b>{{ result.mode|upper }}</b>{% if result.target %} · Target: <b>{{ result.target }}</b>{% endif %}</p>
-    <p class="muted-note">{{ result.note }}</p>
-  {% if result.comparison %}
-    <h3>Model Evaluation</h3>
-    <div class="table-wrap"><table><thead><tr>
-      <th>Model</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th><th>ROC-AUC</th>
-    </tr></thead><tbody>
-    {% for item in result.comparison %}
-    <tr>
-      <td>{{ item.model }}</td>
-      <td>{{ (item.accuracy * 100)|round(1) ~ '%' if item.accuracy is defined and item.accuracy is not none else '—' }}</td>
-      <td>{{ (item.precision * 100)|round(1) ~ '%' if item.precision is defined and item.precision is not none else '—' }}</td>
-      <td>{{ (item.recall * 100)|round(1) ~ '%' if item.recall is defined and item.recall is not none else '—' }}</td>
-      <td>{{ (item.f1 * 100)|round(1) ~ '%' if item.f1 is defined and item.f1 is not none else '—' }}</td>
-      <td>{{ (item.roc_auc * 100)|round(1) if item.roc_auc is defined and item.roc_auc is not none else '—' }}{% if item.roc_auc is defined and item.roc_auc is not none %}%{% endif %}</td>
-    </tr>
-    {% endfor %}
-    </tbody></table></div>
+    {% if result.note %}<p class="muted-note">{{ result.note }}</p>{% endif %}
   {% endif %}
-  {% if result.best %}
-    <p class="highlight">Best by F1: <b>{{ result.best.model }}</b> · F1 {{ result.best.f1 }}</p>
-    <p>Training rows: {{ result.training_rows }} · Evaluation rows: {{ result.evaluation_rows }}</p>
-    <p>Split: {{ result.split_method }}</p>
-  {% endif %}
-  {% if result.machine_predictions %}
-    <h3>Latest Machine-wise Predictions</h3>
-    {% if charts.failure_risk %}
-    <div class="chart-panel chart-wide"><div class="chart-plot">{{ charts.failure_risk|safe }}</div></div>
-    {% endif %}
-    <div class="table-wrap"><table><thead><tr><th>Machine</th><th>Prediction</th><th>Failure Risk</th><th>Risk Assessment</th></tr></thead><tbody>
-    {% for row in result.machine_predictions %}
-    <tr><td>{{ row.machine_id }}</td><td>{{ 'Failure / 1' if row.prediction==1 else 'Normal / 0' }}</td><td>{{ row.failure_risk }}</td><td>{{ row.risk_category }}</td></tr>
-    {% endfor %}
-    </tbody></table></div>
-  {% endif %}
-  {% if result.anomaly_rows %}
-    <h3>Unsupervised Pattern Assessment</h3>
-    <div class="table-wrap"><table><thead><tr><th>Machine / Row</th><th>Isolation Result</th><th>Anomaly Score</th><th>Cluster</th><th>Assessment</th></tr></thead><tbody>
-    {% for row in result.anomaly_rows[:50] %}
-    <tr><td>{{ row.machine_id }}</td><td>{{ row.isolation_flag }}</td><td>{{ row.anomaly_score }}</td><td>{{ row.cluster if row.cluster is not none else '—' }}</td><td>{{ row.risk_category }}</td></tr>
-    {% endfor %}
-    </tbody></table></div>
-  {% endif %}
-  {% if result.explanations %}
-    <h3>Prediction Explanations</h3>
-    <div class="table-wrap"><table><thead><tr><th>Feature</th><th>Relative Contribution</th><th>Interpretation</th></tr></thead><tbody>
-    {% for item in result.explanations %}
-    <tr><td>{{ item.feature }}</td><td>{{ item.importance if item.importance is not none else '—' }}</td><td>{{ item.explanation }}</td></tr>
-    {% endfor %}
-    </tbody></table></div>
-  {% endif %}
+  {% if charts.score_distribution %}
+  <h3>{{ score_distribution_title }}</h3>
+  <p class="muted-note">{{ score_distribution_explanation }}</p>
+  <div class="chart-panel chart-wide"><div class="chart-plot">{{ charts.score_distribution|safe }}</div></div>
   {% endif %}
 </article>
 {% endblock %}

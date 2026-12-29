@@ -108,11 +108,37 @@ def model_performance():
             except Exception:
                 pass
         if y_test is not None and predictions is not None:
-            comparison=pd.DataFrame({'Actual':y_test,'Predicted':predictions})
-            counts=comparison.groupby(['Actual','Predicted'],as_index=False).size()
-            fig=px.bar(counts,x='Actual',y='size',color='Predicted',barmode='group',
-                       labels={'Actual':'Actual class','size':'Record count','Predicted':'Predicted class'})
-            charts['actual_predicted']=chart(fig,'Actual vs Predicted Comparison')
+            actual=np.asarray(y_test)
+            predicted=np.asarray(predictions)
+            # normalize_binary_target maps the positive class to 1, which is the
+            # failure class throughout the prediction workflow.
+            outcome_labels=[
+                'Normal correctly identified' if truth==0 and guess==0 else
+                'Failure correctly caught' if truth==1 and guess==1 else
+                'Failure missed' if truth==1 else
+                'False alarm'
+                for truth,guess in zip(actual,predicted)
+            ]
+            outcome_order=[
+                'Normal correctly identified','Failure correctly caught',
+                'Failure missed','False alarm'
+            ]
+            counts=pd.Series(outcome_labels).value_counts().reindex(
+                outcome_order,fill_value=0
+            ).rename_axis('Outcome').reset_index(name='Records')
+            fig=px.bar(
+                counts,x='Outcome',y='Records',text='Records',
+                color='Outcome',
+                color_discrete_map={
+                    'Normal correctly identified':'#2E9D78',
+                    'Failure correctly caught':'#2878B5',
+                    'Failure missed':'#C94A4A',
+                    'False alarm':'#D89A24',
+                },
+                labels={'Records':'Evaluation records'},
+            )
+            fig.update_traces(textposition='outside')
+            charts['prediction_outcomes']=chart(fig,'How Well Did the Model Spot Failures?')
 
         explanations=result.get('explanations',[])
         if explanations:

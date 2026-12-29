@@ -44,7 +44,12 @@
 <div class="analytics-grid">
   {% if charts.roc_curve %}<article class="chart-panel"><div class="chart-plot">{{ charts.roc_curve|safe }}</div></article>{% endif %}
   {% if charts.feature_importance %}<article class="chart-panel chart-wide"><div class="chart-plot">{{ charts.feature_importance|safe }}</div></article>{% endif %}
-  {% if charts.actual_predicted %}<article class="chart-panel chart-wide"><div class="chart-plot">{{ charts.actual_predicted|safe }}</div></article>{% endif %}
+  {% if charts.prediction_outcomes %}
+  <article class="chart-panel chart-wide">
+    <div class="chart-plot">{{ charts.prediction_outcomes|safe }}</div>
+    <p class="chart-caption">Each bar counts test records. “Failure correctly caught” means the model flagged a real failure. “Failure missed” means a real failure was labeled normal. A false alarm is a normal record incorrectly flagged as a failure.</p>
+  </article>
+  {% endif %}
   {% if charts.anomaly_score %}<article class="chart-panel chart-wide"><div class="chart-plot">{{ charts.anomaly_score|safe }}</div></article>{% endif %}
 </div>
 

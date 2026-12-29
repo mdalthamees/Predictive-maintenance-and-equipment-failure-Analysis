@@ -39,6 +39,8 @@ def test_prediction_page_shows_failure_risk_bar_chart(monkeypatch):
  assert b'Plotly.newPlot' in response.data
  assert b'Latest Machine-wise Predictions' in response.data
  assert b'Confusion Matrix' not in response.data
+ assert b'Admin' not in response.data
+ assert b'class="notify"' not in response.data
 
 def test_prediction_page_renders_unsupervised_comparison_without_classifier_metrics(monkeypatch):
  from routes import prediction as prediction_route
@@ -106,7 +108,9 @@ def test_model_performance_keeps_other_charts_without_confusion_matrix(monkeypat
  assert response.status_code==200
  assert b'75.0%' in response.data
  assert b'ROC Curve' in response.data
- assert b'Actual vs Predicted Comparison' in response.data
+ assert b'How Well Did the Model Spot Failures?' in response.data
+ assert b'Failure missed' in response.data
+ assert b'False alarm' in response.data
  assert b'Feature Importance' in response.data
  assert b'Confusion Matrix' not in response.data
 
