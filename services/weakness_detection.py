@@ -81,11 +81,12 @@ def detect_machine_weaknesses(df, profile=None):
             latest=float(readings.iloc[-1])
             if latest < lower_range:
                 direction='below'
+                distance=lower_range-latest
             elif latest > upper_range:
                 direction='above'
+                distance=latest-upper_range
             else:
                 continue
-            distance=max(abs(latest-upper_range),abs(latest-lower_range))
             span=max(abs(upper_range-lower_range),1.0)
             ratio=distance/span
             severity='High' if ratio>=0.50 else ('Medium' if ratio>=0.20 else 'Low')

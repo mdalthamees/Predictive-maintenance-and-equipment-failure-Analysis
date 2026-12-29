@@ -33,15 +33,18 @@ def alerts():
     sensor=request.args.get('sensor','')
     filtered=[alert for alert in alerts if (not severity or alert['severity']==severity)
               and (not sensor or alert['sensor']==sensor)]
+    filtered_history=[alert for alert in history if (not severity or alert['severity']==severity)
+                      and (not sensor or alert['sensor']==sensor)]
 
     charts={}
-    if alerts:
-        frame=pd.DataFrame(alerts)
+    if filtered:
+        frame=pd.DataFrame(filtered)
         severity_counts=frame.groupby('severity',as_index=False).size()
         fig=px.bar(severity_counts,x='severity',y='size',color='severity',
                    category_orders={'severity':['Red','Yellow','Green']},
                    color_discrete_map={'Red':'#C94A4A','Yellow':'#D89A24','Green':'#2E9D78'},
                    labels={'severity':'Severity','size':'Alert count'},text='size')
+        fig.update_yaxes(rangemode='tozero',dtick=1)
         charts['severity_distribution']=chart(fig,'Alert Severity Distribution')
         machine_counts=frame.groupby(['machine_name','severity'],as_index=False).size()
         fig=px.bar(machine_counts,x='machine_name',y='size',color='severity',
@@ -49,8 +52,9 @@ def alerts():
                    category_orders={'severity':['Red','Yellow','Green']},
                    color_discrete_map={'Red':'#C94A4A','Yellow':'#D89A24','Green':'#2E9D78'},
                    labels={'machine_name':'Machine','size':'Alert count','severity':'Severity'})
+        fig.update_yaxes(rangemode='tozero',dtick=1)
         charts['machine_comparison']=chart(fig,'Machine-wise Alert Comparison')
     return render_template('alerts.html',page='Smart Alerts',alerts=filtered,history=history,
-                           charts=charts,severity=severity,sensor=sensor,
+                           charts=charts,severity=severity,sensor=sensor,filtered_history=filtered_history,
                            severity_options=['Red','Yellow','Green'],
                            sensor_options=sorted({alert['sensor'] for alert in alerts}))
