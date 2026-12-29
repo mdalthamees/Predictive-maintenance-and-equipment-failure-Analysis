@@ -1,6 +1,6 @@
 import pandas as pd
 from ml.failure_prediction import train_compare
-from ml.prediction_engine import train_supervised,train_unsupervised
+from ml.prediction_engine import normalize_binary_target,select_features,train_supervised,train_unsupervised
 
 def test_prediction_metrics():
  df=pd.DataFrame({'machine_id':[f'm{i}' for i in range(80)],'temperature':[i%10 for i in range(80)],'machine_failure':[i%2 for i in range(80)]})
@@ -22,6 +22,40 @@ def test_dynamic_supervised_engine_categorical_and_machine_predictions():
  assert result['machine_predictions']
  assert result['explanations']
  assert result['split_method']=='Chronological 75/25 split'
+
+def test_binary_target_normalization_supports_failure_and_arbitrary_labels():
+ failure,classes=normalize_binary_target(pd.Series(['OK','FAIL']*20))
+ assert classes==[0,1]
+ assert failure.iloc[0]==0
+ assert failure.iloc[1]==1
+
+ arbitrary,classes=normalize_binary_target(pd.Series(['running','stopped']*20))
+ assert classes==[0,1]
+ assert set(arbitrary.unique())=={0,1}
+
+def test_supervised_engine_trains_on_selected_uploaded_target_without_outcome_leakage():
+ df=pd.DataFrame({
+  'equipment_id':[f'M{i%4}' for i in range(80)],
+  'recorded_at':pd.date_range('2026-01-01',periods=80,freq='h').astype(str),
+  'vibration':[float(i%13) for i in range(80)],
+  'failure_flag':['FAIL' if i%2 else 'OK' for i in range(80)],
+  'Status':['FAIL' if i%2 else 'OK' for i in range(80)]
+ })
+ result=train_supervised(df,'Status')
+ assert result['target']=='Status'
+ assert 'vibration' in result['feature_columns']
+ assert 'failure_flag' not in result['feature_columns']
+ assert 'Status' not in result['feature_columns']
+
+def test_feature_selection_excludes_other_outcome_and_status_columns():
+ df=pd.DataFrame({
+  'vibration':[1,2,3,4],
+  'machine_failure':[0,1,0,1],
+  'maintenance_state':['normal','fault','normal','fault'],
+  'failure_within_24h':[0,1,0,1]
+ })
+ features=select_features(df,'machine_failure')
+ assert features.columns.tolist()==['vibration']
 
 def test_dynamic_unsupervised_engine_without_target():
  df=pd.DataFrame({

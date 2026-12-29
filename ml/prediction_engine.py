@@ -21,24 +21,45 @@ from sklearn.metrics import roc_curve,auc
 from services.column_detection import detect_column_profile
 
 
-POSITIVE_VALUES={'1','true','yes','failure','failed','fault','defect','malfunction','down','abnormal','critical'}
+POSITIVE_VALUES={'1','true','yes','fail','failure','failed','fault','defect','malfunction','down','abnormal','critical'}
 NEGATIVE_VALUES={'0','false','no','normal','healthy','ok','good','pass','operational','working','up'}
+OUTCOME_COLUMN_TOKENS={
+    'breakdown','defect','fail','failed','failure','fault','label','malfunction',
+    'outcome','response','state','status','target'
+}
 
 
 def normalize_binary_target(series):
     numeric=pd.to_numeric(series,errors='coerce')
-    mapped=numeric.copy()
-    object_mask=series.map(lambda value: pd.isna(value) or not isinstance(value,(int,float,np.integer,np.floating)))
+    if numeric.notna().sum()==series.notna().sum():
+        unique=sorted(numeric.dropna().unique().tolist())
+        if len(unique)==2 and unique!=[0,1]:
+            if 0 in unique:
+                mapping={0:0,unique[1]:1}
+            else:
+                mapping={value:index for index,value in enumerate(unique)}
+            numeric=numeric.map(mapping)
+            unique=[0,1]
+        return numeric,unique
+
     text=series.astype('string').str.strip().str.lower()
-    mapped.loc[~numeric.notna()] = text.map({
-        value:1 if value in POSITIVE_VALUES else (0 if value in NEGATIVE_VALUES else np.nan)
-        for value in set(POSITIVE_VALUES|NEGATIVE_VALUES)
-    })
-    mapped=pd.to_numeric(mapped,errors='coerce')
-    unique=set(mapped.dropna().astype(int).unique().tolist())
-    if unique and unique.issubset({0,1}):
-        return mapped, sorted(unique)
-    return mapped, sorted(mapped.dropna().unique().tolist())
+    labels=sorted(text.dropna().unique().tolist())
+    if len(labels)==2:
+        positive_labels=[label for label in labels if label in POSITIVE_VALUES]
+        negative_labels=[label for label in labels if label in NEGATIVE_VALUES]
+        if len(positive_labels)==1:
+            positive=positive_labels[0]
+            mapping={label:int(label==positive) for label in labels}
+        elif len(negative_labels)==1:
+            negative=negative_labels[0]
+            mapping={label:int(label!=negative) for label in labels}
+        else:
+            mapping={label:index for index,label in enumerate(labels)}
+    else:
+        mapping={label:index for index,label in enumerate(labels)}
+
+    mapped=pd.to_numeric(text.map(mapping),errors='coerce')
+    return mapped, sorted(mapped.dropna().astype(int).unique().tolist())
 
 
 def select_features(df, target_col=None, profile=None):
@@ -48,6 +69,10 @@ def select_features(df, target_col=None, profile=None):
         value=profile.get(role)
         if value:
             excluded.add(value)
+    for column in df.columns:
+        tokens=set(''.join(character.lower() if character.isalnum() else ' ' for character in str(column)).split())
+        if tokens & OUTCOME_COLUMN_TOKENS:
+            excluded.add(column)
     sensor_ids=set(profile.get('sensor_columns',[]))
     X=df.drop(columns=[column for column in excluded if column in df.columns],errors='ignore').copy()
 

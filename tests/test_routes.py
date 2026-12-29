@@ -23,6 +23,77 @@ def test_prediction_page_shows_failure_risk_bar_chart(monkeypatch):
  assert b'Failure Risk by Machine' in response.data
  assert b'Plotly.newPlot' in response.data
  assert b'Latest Machine-wise Predictions' in response.data
+ assert b'Confusion Matrix' not in response.data
+
+def test_prediction_page_renders_unsupervised_comparison_without_classifier_metrics(monkeypatch):
+ from routes import prediction as prediction_route
+ monkeypatch.setattr(prediction_route,'train_compare',lambda *args,**kwargs:{
+  'status':'trained',
+  'mode':'unsupervised',
+  'comparison':[{'model':'Isolation Forest','anomalies':2,'cluster_count':2}],
+  'anomaly_rows':[]
+ })
+ response=create_app({'TESTING':True}).test_client().post('/prediction')
+ assert response.status_code==200
+ assert b'Isolation Forest' in response.data
+ assert b'Accuracy' in response.data
+ assert b'Confusion Matrix' not in response.data
+
+def test_uploaded_dataset_can_train_on_a_nonstandard_binary_target(tmp_path):
+ app=create_app({
+  'TESTING':True,
+  'UPLOAD_FOLDER':str(tmp_path/'uploads'),
+  'PROCESSED_FOLDER':str(tmp_path/'processed')
+ })
+ client=app.test_client()
+ rows=['machine_id,temperature,Status']
+ rows.extend(
+  f'M{i%4},{20+i%9},{"FAIL" if i%2 else "OK"}'
+  for i in range(80)
+ )
+ uploaded=client.post('/analytics',data={
+  'dataset':(BytesIO('\n'.join(rows).encode()),'uploaded.csv')
+ },content_type='multipart/form-data')
+ assert uploaded.status_code==200
+
+ response=client.post('/prediction',data={'target':'Status'})
+ assert response.status_code==200
+ assert b'Target: <b>Status</b>' in response.data
+ assert b'Confusion Matrix' not in response.data
+
+def test_model_performance_keeps_other_charts_without_confusion_matrix(monkeypatch):
+ from routes import model_performance as performance_route
+ monkeypatch.setattr(performance_route,'train_supervised',lambda *args,**kwargs:{
+  'status':'trained',
+  'mode':'supervised',
+  'target':'machine_failure',
+  'best':{
+   'model':'Logistic Regression',
+   'accuracy':0.75,
+   'precision':0.8,
+   'recall':0.7,
+   'f1':0.75,
+  },
+  'comparison':[],
+  'confusion_matrix':[[2,1],[1,2]],
+  'split_method':'Stratified 75/25 split',
+  'training_rows':12,
+  'evaluation_rows':4,
+  'predictions':[0,1,0,1],
+  'probabilities':[0.1,0.9,0.2,0.8],
+  'y_test':[0,1,1,0],
+  'explanations':[{'feature':'temperature','importance':0.5}],
+ })
+ response=create_app({'TESTING':True}).test_client().post(
+  '/model-performance',
+  data={'target':'machine_failure'}
+ )
+ assert response.status_code==200
+ assert b'75.0%' in response.data
+ assert b'ROC Curve' in response.data
+ assert b'Actual vs Predicted Comparison' in response.data
+ assert b'Feature Importance' in response.data
+ assert b'Confusion Matrix' not in response.data
 
 def test_dynamic_dataset_upload_replaces_active_dataset():
  app=create_app({'TESTING':True})

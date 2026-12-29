@@ -210,24 +210,12 @@ def pdf_report():
         story.append(Spacer(1, 6))
         story.append(_report_table(
             ['Accuracy', 'Precision', 'Recall', 'F1', 'ROC-AUC'],
-            [[best.get(key, 'Not available') for key in ('accuracy', 'precision', 'recall', 'f1', 'roc_auc')]],
+            [[
+                f"{best[key]:.1%}" if best.get(key) is not None else 'Not available'
+                for key in ('accuracy', 'precision', 'recall', 'f1', 'roc_auc')
+            ]],
             styles,
         ))
-        confusion = artifact.get('confusion_matrix')
-        if confusion:
-            story.extend([
-                Spacer(1, 8),
-                Paragraph('Confusion Matrix', styles['Heading3']),
-                _report_table(
-                    ['Actual / Predicted', 'Normal', 'Failure'],
-                    [
-                        ('Normal', *confusion[0]),
-                        ('Failure', *confusion[1]),
-                    ],
-                    styles,
-                    col_widths=[190, 160, 160],
-                ),
-            ])
         predictions = artifact.get('machine_predictions') or []
         if predictions:
             story.extend([

@@ -22,9 +22,9 @@
   <article><small>Testing rows</small><strong>{{ result.evaluation_rows }}</strong><span>Holdout dataset</span></article>
   <article class="healthy"><small>Best model</small><strong>{{ best.model if best else '—' }}</strong><span>{{ result.split_method }}</span></article>
   {% if best %}
-  <article><small>Accuracy</small><strong>{{ best.accuracy if best.accuracy is not none else '—' }}</strong><span>Holdout accuracy</span></article>
-  <article><small>Precision</small><strong>{{ best.precision if best.precision is not none else '—' }}</strong><span>Positive class</span></article>
-  <article><small>F1-score</small><strong>{{ best.f1 if best.f1 is not none else '—' }}</strong><span>Model score</span></article>
+  <article><small>Accuracy</small><strong>{{ (best.accuracy * 100)|round(1) }}%</strong><span>Holdout accuracy</span></article>
+  <article><small>Precision</small><strong>{{ (best.precision * 100)|round(1) }}%</strong><span>Positive class</span></article>
+  <article><small>F1-score</small><strong>{{ (best.f1 * 100)|round(1) }}%</strong><span>Model score</span></article>
   {% endif %}
   {% else %}
   <article><small>Anomalies</small><strong>{{ result.anomaly_metrics.anomaly_count }}</strong><span>{{ result.anomaly_metrics.anomaly_rate }}%</span></article>
@@ -36,13 +36,12 @@
 <article class="panel">
   <div class="panel-title">Algorithm comparison</div>
   <div class="table-wrap"><table><thead><tr><th>Algorithm</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th><th>ROC-AUC</th></tr></thead><tbody>
-  {% for row in comparison %}<tr><td>{{ row.model }}</td><td>{{ row.accuracy }}</td><td>{{ row.precision }}</td><td>{{ row.recall }}</td><td>{{ row.f1 }}</td><td>{{ row.roc_auc if row.roc_auc is not none else '—' }}</td></tr>{% endfor %}
+  {% for row in comparison %}<tr><td>{{ row.model }}</td><td>{{ (row.accuracy * 100)|round(1) }}%</td><td>{{ (row.precision * 100)|round(1) }}%</td><td>{{ (row.recall * 100)|round(1) }}%</td><td>{{ (row.f1 * 100)|round(1) }}%</td><td>{{ (row.roc_auc * 100)|round(1) if row.roc_auc is not none else '—' }}{% if row.roc_auc is not none %}%{% endif %}</td></tr>{% endfor %}
   </tbody></table></div>
 </article>
 {% endif %}
 
 <div class="analytics-grid">
-  {% if charts.confusion_matrix %}<article class="chart-panel"><div class="chart-plot">{{ charts.confusion_matrix|safe }}</div></article>{% endif %}
   {% if charts.roc_curve %}<article class="chart-panel"><div class="chart-plot">{{ charts.roc_curve|safe }}</div></article>{% endif %}
   {% if charts.feature_importance %}<article class="chart-panel chart-wide"><div class="chart-plot">{{ charts.feature_importance|safe }}</div></article>{% endif %}
   {% if charts.actual_predicted %}<article class="chart-panel chart-wide"><div class="chart-plot">{{ charts.actual_predicted|safe }}</div></article>{% endif %}

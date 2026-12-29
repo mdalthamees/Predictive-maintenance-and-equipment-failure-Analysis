@@ -4,7 +4,7 @@ import pandas as pd
 import numpy as np
 import plotly.graph_objects as go
 import plotly.express as px
-from sklearn.metrics import confusion_matrix,roc_curve,auc
+from sklearn.metrics import roc_curve,auc
 from sklearn.metrics import silhouette_score
 from services.active_dataset import get_active_dataset
 from services.column_detection import detect_column_profile
@@ -88,13 +88,6 @@ def model_performance():
     unsupervised=result and result.get('mode')=='unsupervised'
 
     if supervised:
-        cm=result.get('confusion_matrix')
-        if cm:
-            fig=go.Figure(go.Heatmap(z=cm,x=['Predicted Normal','Predicted Failure'],
-                                     y=['Actual Normal','Actual Failure'],colorscale='Blues',
-                                     text=cm,texttemplate='%{text}',hovertemplate='%{y} / %{x}: %{z}<extra></extra>'))
-            charts['confusion_matrix']=chart(fig,'Confusion Matrix')
-
         y_test=result.get('y_test')
         probabilities=result.get('probabilities')
         predictions=result.get('predictions')

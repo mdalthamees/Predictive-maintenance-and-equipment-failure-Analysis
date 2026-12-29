@@ -5,7 +5,6 @@ from pathlib import Path
 import pandas as pd
 import numpy as np
 import plotly.express as px
-import plotly.graph_objects as go
 from flask import current_app
 
 from pptx import Presentation
@@ -459,30 +458,21 @@ def generate_project_pptx(df,profile,active,report_type='Complete Project Report
     # 6. Failure Prediction
     slide=presentation.slides.add_slide(presentation.slide_layouts[6])
     _set_background(slide); _add_header(slide,6,SLIDE_TITLES[5])
-    model_chart=None
     if artifact:
         if artifact.get('mode')=='supervised':
-            cm=artifact.get('confusion_matrix')
-            if cm:
-                fig=go.Figure(go.Heatmap(z=cm,x=['Predicted Normal','Predicted Failure'],
-                                         y=['Actual Normal','Actual Failure'],colorscale='Blues',
-                                         text=cm,texttemplate='%{text}',hovertemplate='%{y} / %{x}: %{z}<extra></extra>'))
-                model_chart=fig
             best=artifact.get('best')
             if best:
                 _add_kpis(slide,[('Selected Model',best.get('model','—')),
-                                 ('Accuracy',best.get('accuracy','—')),
-                                 ('Precision',best.get('precision','—')),
-                                 ('Recall',best.get('recall','—')),
-                                 ('F1',best.get('f1','—')),
-                                 ('ROC-AUC',best.get('roc_auc','—'))],top=1.0,height=1.15)
+                                 ('Accuracy',f"{best['accuracy']:.1%}" if best.get('accuracy') is not None else '—'),
+                                 ('Precision',f"{best['precision']:.1%}" if best.get('precision') is not None else '—'),
+                                 ('Recall',f"{best['recall']:.1%}" if best.get('recall') is not None else '—'),
+                                 ('F1',f"{best['f1']:.1%}" if best.get('f1') is not None else '—'),
+                                 ('ROC-AUC',f"{best['roc_auc']:.1%}" if best.get('roc_auc') is not None else '—')],top=1.0,height=1.15)
         else:
             comparison=artifact.get('comparison',[])
             anomalies=sum(row.get('anomalies',0) for row in comparison if 'anomalies' in row)
             _add_kpis(slide,[('Mode','Anomaly'),('Anomalies',anomalies),
                              ('Records',len(df))],top=1.0,height=1.15)
-    if model_chart:
-        _add_image_or_text(slide,model_chart,'Failure Prediction')
     elif artifact is None:
         box=slide.shapes.add_textbox(Inches(.75),Inches(1.35),Inches(11.8),Inches(5))
         box.text='No trained model artifact is available for the active dataset. No classification or anomaly result is fabricated.'
