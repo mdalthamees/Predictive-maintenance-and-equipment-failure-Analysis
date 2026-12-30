@@ -5,12 +5,20 @@
   <form method="post" class="inline-form">
     <label>Failure target
       <select name="target">
-        <option value="">Automatic / anomaly mode</option>
-        {% for column in active_columns %}<option value="{{ column }}" {% if profile and profile.failure_target==column %}selected{% endif %}>{{ column }}</option>{% endfor %}
+        <option value="" {% if not selected_target %}selected{% endif %}>Automatic / anomaly mode</option>
+        <optgroup label="Binary classification">
+          {% for column in binary_targets %}<option value="{{ column }}" {% if selected_target==column %}selected{% endif %}>{{ column }}</option>{% endfor %}
+        </optgroup>
+        <optgroup label="Regression / sensor forecast">
+          {% for column in regression_targets %}<option value="{{ column }}" {% if selected_target==column %}selected{% endif %}>{{ column }}</option>{% endfor %}
+        </optgroup>
       </select>
     </label>
+    <input type="hidden" name="machine" value="{{ machine_filter }}">
     <button class="btn" type="submit">Train selected model</button>
   </form>
+  <p class="muted-note">Choose from up to five dataset targets. Failure labels use classification; numeric sensors use regression.</p>
+  {% if result and result.fallback_reason %}<div class="notice">{{ result.fallback_reason }}</div>{% endif %}
   {% if error %}<div class="notice error">{{ error }}</div>{% endif %}
 </article>
 
@@ -26,9 +34,18 @@
   <article><small>Precision</small><strong>{{ (best.precision * 100)|round(1) }}%</strong><span>Positive class</span></article>
   <article><small>F1-score</small><strong>{{ (best.f1 * 100)|round(1) }}%</strong><span>Model score</span></article>
   {% endif %}
-  {% else %}
+  {% elif result.mode=='unsupervised' %}
+  <article><small>Training rows</small><strong>{{ result.anomaly_metrics.training_rows }}</strong><span>Fit dataset</span></article>
+  <article><small>Testing rows</small><strong>{{ result.anomaly_metrics.evaluation_rows }}</strong><span>Holdout dataset</span></article>
   <article><small>Anomalies</small><strong>{{ result.anomaly_metrics.anomaly_count }}</strong><span>{{ result.anomaly_metrics.anomaly_rate }}%</span></article>
   <article><small>Silhouette score</small><strong>{{ result.anomaly_metrics.silhouette if result.anomaly_metrics.silhouette is not none else 'N/A' }}</strong><span>Cluster quality</span></article>
+  {% else %}
+  <article><small>Training rows</small><strong>{{ result.training_rows }}</strong><span>Fit dataset</span></article>
+  <article><small>Testing rows</small><strong>{{ result.evaluation_rows }}</strong><span>Holdout dataset</span></article>
+  <article class="healthy"><small>Best model</small><strong>{{ best.model if best else '—' }}</strong><span>Regression</span></article>
+  {% if best %}<article><small>MAE</small><strong>{{ best.mae }}</strong><span>Holdout error</span></article>
+  <article><small>RMSE</small><strong>{{ best.rmse }}</strong><span>Holdout error</span></article>
+  <article><small>R²</small><strong>{{ best.r2 if best.r2 is not none else 'N/A' }}</strong><span>Holdout score</span></article>{% endif %}
   {% endif %}
 </div>
 
@@ -41,8 +58,26 @@
 </article>
 {% endif %}
 
+{% if result.mode=='regression' and comparison %}
+<article class="panel"><div class="panel-title">Regressor comparison</div>
+  <div class="table-wrap"><table><thead><tr><th>Algorithm</th><th>MAE</th><th>RMSE</th><th>R²</th></tr></thead><tbody>
+  {% for row in comparison %}<tr><td>{{ row.model }}</td><td>{{ row.mae }}</td><td>{{ row.rmse }}</td><td>{{ row.r2 if row.r2 is not none else 'N/A' }}</td></tr>{% endfor %}
+  </tbody></table></div>
+</article>
+{% endif %}
+
+{% if result.mode=='supervised' and result.confusion_matrix %}
+<article class="panel"><div class="panel-title">Holdout confusion matrix</div>
+  <p class="muted-note">Rows are actual labels; columns are model predictions. Diagonal counts are correct predictions.</p>
+  <div class="table-wrap"><table><thead><tr><th>Actual \ Predicted</th><th>Normal</th><th>Failure</th></tr></thead><tbody>
+    {% for row in result.confusion_matrix %}<tr><th>{{ 'Normal' if loop.index==1 else 'Failure' }}</th>{% for value in row %}<td>{{ value }}</td>{% endfor %}</tr>{% endfor %}
+  </tbody></table></div>
+</article>
+{% endif %}
+
 <div class="analytics-grid">
   {% if charts.roc_curve %}<article class="chart-panel"><div class="chart-plot">{{ charts.roc_curve|safe }}</div></article>{% endif %}
+  {% if charts.regression_fit %}<article class="chart-panel"><div class="chart-plot">{{ charts.regression_fit|safe }}</div><p class="chart-caption">Each dot is a holdout record. Dots close to the dashed line are more accurate predictions.</p></article>{% endif %}
   {% if charts.feature_importance %}<article class="chart-panel chart-wide"><div class="chart-plot">{{ charts.feature_importance|safe }}</div></article>{% endif %}
   {% if charts.prediction_outcomes %}
   <article class="chart-panel chart-wide">
@@ -59,6 +94,15 @@
   <p>Anomaly count: <b>{{ result.anomaly_metrics.anomaly_count }}</b></p>
   <p>Anomaly rate: <b>{{ result.anomaly_metrics.anomaly_rate }}%</b></p>
   <p>Silhouette score measures cluster separation only and is not a failure accuracy metric.</p>
+</article>
+{% endif %}
+
+{% if result.mode=='regression' and regression_rows %}
+<article class="panel"><div class="panel-title">{{ result.target }} holdout predictions</div>
+  <p class="muted-note">Actual and predicted values for up to 20 records the model did not train on.</p>
+  <div class="table-wrap"><table><thead><tr><th>Holdout row</th><th>Actual</th><th>Predicted</th></tr></thead><tbody>
+    {% for row in regression_rows %}<tr><td>{{ loop.index }}</td><td>{{ row.actual|round(3) }}</td><td>{{ row.predicted|round(3) }}</td></tr>{% endfor %}
+  </tbody></table></div>
 </article>
 {% endif %}
 {% else %}

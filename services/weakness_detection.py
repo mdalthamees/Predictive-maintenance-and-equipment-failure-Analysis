@@ -35,7 +35,7 @@ def _action(sensor):
     return 'Verify the sensor, operating range, and associated equipment condition.'
 
 
-def detect_machine_weaknesses(df, profile=None):
+def detect_machine_weaknesses(df, profile=None, include_normal=False):
     if df is None or df.empty:
         return []
     profile=profile or {}
@@ -67,33 +67,35 @@ def detect_machine_weaknesses(df, profile=None):
             readings=pd.to_numeric(ordered[sensor],errors='coerce').replace([np.inf,-np.inf],np.nan).dropna()
             if readings.empty:
                 continue
-            q1=float(readings.quantile(.25))
-            q3=float(readings.quantile(.75))
-            median=float(readings.median())
-            iqr=q3-q1
-            lower=max(float(readings.min()),q1-1.5*iqr) if iqr>0 else float(readings.min())
-            upper=min(float(readings.max()),q3+1.5*iqr) if iqr>0 else float(readings.max())
             all_readings=pd.to_numeric(df[sensor],errors='coerce').replace([np.inf,-np.inf],np.nan).dropna()
             if all_readings.empty:
                 continue
             lower_range=float(all_readings.quantile(.05))
             upper_range=float(all_readings.quantile(.95))
+            mild_lower=float(all_readings.quantile(.15))
+            mild_upper=float(all_readings.quantile(.85))
             latest=float(readings.iloc[-1])
-            if latest < lower_range:
-                direction='below'
-                distance=lower_range-latest
-            elif latest > upper_range:
-                direction='above'
-                distance=latest-upper_range
+            if latest < lower_range or latest > upper_range:
+                severity='High'
+                reference_lower,reference_upper=lower_range,upper_range
+            elif latest < mild_lower or latest > mild_upper:
+                severity='Medium'
+                reference_lower,reference_upper=mild_lower,mild_upper
             else:
-                continue
-            span=max(abs(upper_range-lower_range),1.0)
-            ratio=distance/span
-            severity='High' if ratio>=0.50 else ('Medium' if ratio>=0.20 else 'Low')
+                severity='Low'
+                reference_lower,reference_upper=mild_lower,mild_upper
+                if not include_normal:
+                    continue
+            if latest < reference_lower:
+                direction='below'
+            elif latest > reference_upper:
+                direction='above'
+            else:
+                direction='within'
             unit=_unit(sensor)
-            display_range=f'{lower_range:.2f} to {upper_range:.2f}'
+            display_range=f'{reference_lower:.2f} to {reference_upper:.2f}'
             if unit:
-                display_range=f'{lower_range:.2f} to {upper_range:.2f} {unit}'
+                display_range=f'{reference_lower:.2f} to {reference_upper:.2f} {unit}'
                 reading=f'{latest:.2f} {unit}'
             else:
                 reading=f'{latest:.2f}'
@@ -104,9 +106,9 @@ def detect_machine_weaknesses(df, profile=None):
                 'sensor_label':str(sensor).replace('_',' ').replace('-',' ').title(),
                 'actual':reading,
                 'actual_value':latest,
-                'reference':f'Statistical 5th-95th percentile range: {display_range}',
+                'reference':f'Statistical percentile range: {display_range}',
                 'severity':severity,
-                'reason':f'The latest reading is {direction} the dataset 5th-95th percentile range.',
+                'reason':f'The latest reading is {direction} its dataset percentile reference range ({"5th–95th" if severity=="High" else "15th–85th"}).',
                 'action':_action(sensor),
                 'unit':unit
             })

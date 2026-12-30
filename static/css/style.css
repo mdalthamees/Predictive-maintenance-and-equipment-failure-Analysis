@@ -69,3 +69,5 @@ body{background:var(--industrial-bg)!important;color:var(--industrial-text)!impo
 @media(max-width:900px){.overview-visual-grid{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}}
 @media(max-width:1000px){.overview-visual-grid{grid-template-columns:1fr}.overview-chart-stack{grid-template-rows:none}.overview-chart-stack .chart-panel{min-height:240px}}
 @media(max-width:720px){.sidebar{background:#EAF0F4!important}.dashboard-kpis{grid-template-columns:repeat(2,minmax(110px,1fr))}.analytics-grid{grid-template-columns:1fr}.chart-wide{grid-column:auto}.dashboard-intro{align-items:flex-start;flex-direction:column;gap:8px}}
+
+.date-input-row{display:flex;align-items:center;gap:8px;width:100%}.date-input-row input{flex:1;min-width:0;min-height:40px;color-scheme:dark;cursor:pointer}.date-picker-button{margin-top:0!important;white-space:nowrap}

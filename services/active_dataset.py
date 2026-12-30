@@ -17,7 +17,9 @@ def get_active_profile(df, active):
 def get_active_dataset():
     dataset_id=session.get('active_dataset_id')
     if dataset_id:
-        processed=Path(current_app.config['PROCESSED_FOLDER'])/dataset_id/'cleaned.csv'
+        dataset_folder=Path(current_app.config['PROCESSED_FOLDER'])/dataset_id
+        source=dataset_folder/'source.csv'
+        processed=source if source.exists() else dataset_folder/'cleaned.csv'
         if processed.exists():
             profile_file=processed.parent/'column_profile.json'
             profile=None
@@ -42,3 +44,5 @@ def set_active_dataset(dataset_id, filename):
     session['active_dataset_name']=filename
     session.pop('prediction_result',None)
     session.pop('prediction_dataset_id',None)
+    session.pop('prediction_target',None)
+    session.pop('prediction_mode',None)

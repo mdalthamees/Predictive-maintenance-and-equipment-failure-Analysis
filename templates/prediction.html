@@ -3,23 +3,47 @@
 <article class="panel">
   <div class="panel-title">Dynamic Prediction Engine</div>
   <p class="muted-note">
-    Uses the active dataset. Select a binary failure target for supervised prediction, or use automatic detection for anomaly scoring.
+    Uses the active dataset. Choose one of five targets to train classification or sensor forecasts, or select automatic anomaly scoring.
   </p>
   <form method="post" class="inline-form">
     <label>Failure target
       <select name="target">
-        <option value="">Automatic detection</option>
-        {% for column in active_profile_columns %}
-        <option value="{{ column }}" {% if profile and profile.failure_target==column %}selected{% endif %}>{{ column }}</option>
-        {% endfor %}
+        <option value="" {% if not selected_target %}selected{% endif %}>Automatic / anomaly mode</option>
+        <optgroup label="Binary classification">
+          {% for column in binary_targets %}<option value="{{ column }}" {% if selected_target==column %}selected{% endif %}>{{ column }}</option>{% endfor %}
+        </optgroup>
+        <optgroup label="Regression / sensor forecast">
+          {% for column in regression_targets %}<option value="{{ column }}" {% if selected_target==column %}selected{% endif %}>{{ column }}</option>{% endfor %}
+        </optgroup>
       </select>
     </label>
+    <input type="hidden" name="machine" value="{{ machine_filter }}">
     <button class="btn" type="submit">Train &amp; Evaluate</button>
   </form>
+  <p class="muted-note">Targets are validated against the active machine filter. Automatic mode scores numeric sensor anomalies; continuous numeric targets use regression.</p>
+  {% if result and result.fallback_reason %}<div class="notice">{{ result.fallback_reason }}</div>{% endif %}
   {% if error %}<div class="notice error">{{ error }}</div>{% endif %}
   {% if result %}
     <p class="highlight">Status: <b>{{ result.status|upper }}</b> · Mode: <b>{{ result.mode|upper }}</b>{% if result.target %} · Target: <b>{{ result.target }}</b>{% endif %}</p>
     {% if result.note %}<p class="muted-note">{{ result.note }}</p>{% endif %}
+    {% if result.mode=='supervised' and result.best %}
+    <p class="highlight">Best classifier: <b>{{ result.best.model }}</b> · Accuracy {{ (result.best.accuracy*100)|round(1) }}% · Precision {{ (result.best.precision*100)|round(1) }}% · Recall {{ (result.best.recall*100)|round(1) }}% · F1 {{ (result.best.f1*100)|round(1) }}%</p>
+    {% elif result.mode=='regression' and result.best %}
+    <p class="highlight">Best regressor: <b>{{ result.best.model }}</b> · MAE {{ result.best.mae }} · RMSE {{ result.best.rmse }} · R² {{ result.best.r2 if result.best.r2 is not none else 'N/A' }}</p>
+    <p class="muted-note">Fit rows: {{ result.training_rows }} · Holdout rows: {{ result.evaluation_rows }}</p>
+    {% if charts.regression_fit %}<div class="chart-panel chart-wide"><div class="chart-plot">{{ charts.regression_fit|safe }}</div></div>{% endif %}
+    {% if regression_rows %}<h3>{{ result.target }} forecast results</h3>
+    <div class="table-wrap"><table><thead><tr><th>Holdout row</th><th>Actual {{ result.target }}</th><th>Predicted {{ result.target }}</th></tr></thead><tbody>
+      {% for row in regression_rows %}<tr><td>{{ loop.index }}</td><td>{{ row.actual|round(3) }}</td><td>{{ row.predicted|round(3) }}</td></tr>{% endfor %}
+    </tbody></table></div>{% endif %}
+    {% endif %}
+    {% if result.mode=='supervised' and result.training_rows is not none %}<p class="muted-note">Fit rows: {{ result.training_rows }} · Holdout rows: {{ result.evaluation_rows }}</p>{% endif %}
+    {% if result.machine_predictions %}
+    <h3>Machine failure risk scores</h3>
+    <div class="table-wrap"><table><thead><tr><th>Machine</th><th>Prediction</th><th>Failure risk</th><th>Risk level</th></tr></thead><tbody>
+      {% for item in result.machine_predictions %}<tr><td>{{ item.machine_id }}</td><td>{{ 'Failure' if item.prediction else 'Normal' }}</td><td>{{ (item.failure_risk*100)|round(1) }}%</td><td>{{ item.risk_category }}</td></tr>{% endfor %}
+    </tbody></table></div>
+    {% endif %}
   {% endif %}
   {% if charts.score_distribution %}
   <h3>{{ score_distribution_title }}</h3>

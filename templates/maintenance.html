@@ -26,7 +26,12 @@
     <form method="post" class="stack-form">
       <label>Machine ID<input name="machine_id" required></label>
       <label>Status<select name="status"><option>Planned</option><option>In Progress</option><option>Completed</option><option>Overdue</option></select></label>
-      <label>Planned date<input type="date" name="planned_date"></label>
+      <label>Planned date
+        <span class="date-input-row">
+          <input id="planned-date" type="date" name="planned_date" required>
+          <button class="btn secondary date-picker-button" type="button" onclick="openMaintenanceDatePicker()">Choose date</button>
+        </span>
+      </label>
       <label>Notes<textarea name="notes" rows="3"></textarea></label>
       <button class="btn">Save local update</button>
     </form>
@@ -42,4 +47,11 @@
   </tbody></table></div>
   {% else %}<p class="muted-note">No maintenance history has been recorded.</p>{% endif %}
 </article>
+<script>
+function openMaintenanceDatePicker() {
+  const input = document.getElementById('planned-date');
+  if (typeof input.showPicker === 'function') input.showPicker();
+  else { input.focus(); input.click(); }
+}
+</script>
 {% endblock %}

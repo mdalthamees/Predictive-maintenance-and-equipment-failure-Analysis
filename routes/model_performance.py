@@ -1,4 +1,4 @@
-from flask import Blueprint,render_template,request,current_app
+from flask import Blueprint,render_template,request,current_app,session
 from pathlib import Path
 import pandas as pd
 import numpy as np
@@ -7,8 +7,8 @@ import plotly.express as px
 from sklearn.metrics import roc_curve,auc
 from sklearn.metrics import silhouette_score
 from services.active_dataset import get_active_dataset
-from services.column_detection import detect_column_profile
-from ml.prediction_engine import load_engine,train_supervised,train_unsupervised
+from services.column_detection import detect_column_profile,filter_by_machine
+from ml.prediction_engine import load_engine,train_dynamic,dashboard_targets,save_engine
 
 
 bp=Blueprint('model_performance',__name__)
@@ -27,22 +27,39 @@ def chart(fig,title):
 def model_performance():
     df,active=get_active_dataset()
     profile=active.get('profile') or detect_column_profile(df)
+    machine=request.values.get('machine','')
+    df=filter_by_machine(df,profile,machine)
     engine_path=Path(current_app.config['PROCESSED_FOLDER'])/active['id']/'prediction_engine.joblib' if active['id'] else None
     result=None
     error=None
+    selected_target=request.values.get('target',session.get('prediction_target',''))
+    binary_targets,regression_targets=dashboard_targets(df,profile)
+    target_columns=binary_targets+regression_targets
 
     if request.method=='POST':
-        target=request.form.get('target') or profile.get('failure_target')
+        target=request.form.get('target','').strip()
         try:
-            if target and target in df.columns:
-                result=train_supervised(df,target,profile,engine_path)
-            else:
-                result=train_unsupervised(df,profile,engine_path)
+            result=train_dynamic(df,target,profile,engine_path,machine)
+            selected_target=result.get('target') or ''
+            session['prediction_target']=selected_target
+            session['prediction_mode']=result.get('mode','unsupervised')
+            session['prediction_result']={
+                'status':'trained','target':selected_target,'mode':session['prediction_mode'],
+                'best':result.get('best'),'comparison':result.get('comparison',[]),
+                'training_rows':result.get('training_rows'),'evaluation_rows':result.get('evaluation_rows'),
+                'machine_filter':machine
+            }
+            session['prediction_dataset_id']=active.get('id')
+            if engine_path and result.get('artifact'):
+                result['artifact']['machine_filter']=machine or ''
+                save_engine(engine_path,result['artifact'])
         except Exception as exc:
-            error=str(exc)
+            error=f'Could not train a model for the selected machine slice: {exc}'
     elif engine_path and engine_path.exists():
         try:
             artifact=load_engine(engine_path)
+            if artifact.get('machine_filter','')!=(machine or ''):
+                raise ValueError('Stored model belongs to a different machine filter.')
             result={
                 'status':'trained',
                 'mode':artifact.get('mode','unknown'),
@@ -57,8 +74,9 @@ def model_performance():
                 'predictions':artifact.get('predictions'),
                 'probabilities':artifact.get('probabilities'),
                 'y_test':artifact.get('y_test'),
+                'actual':artifact.get('actual'),
                 'anomaly_rows':artifact.get('anomaly_rows',[]),
-                'explanations':[],
+                'explanations':artifact.get('explanations',[]),
                 'artifact':artifact
             }
             pipeline=artifact.get('pipeline')
@@ -81,9 +99,16 @@ def model_performance():
                         for name,value in zip(names,values[:len(names)])
                     ]
         except Exception as exc:
-            error=str(exc)
+            if 'different machine filter' not in str(exc):
+                error=str(exc)
+
+    if result is None and request.method=='GET':
+        saved=session.get('prediction_result',{})
+        if saved.get('machine_filter','')==(machine or '') and session.get('prediction_dataset_id')==active.get('id'):
+            result=dict(saved)
 
     charts={}
+    regression_rows=[]
     supervised=result and result.get('mode')=='supervised'
     unsupervised=result and result.get('mode')=='unsupervised'
 
@@ -148,6 +173,19 @@ def model_performance():
                        color='importance',color_continuous_scale=['#DCE8F1','#2878B5'])
             charts['feature_importance']=chart(fig,'Feature Importance')
 
+    if result and result.get('mode')=='regression':
+        actual=result.get('actual',[])
+        predicted=result.get('predictions',[])
+        if actual and predicted:
+            regression_rows=[{'actual':a,'predicted':p} for a,p in zip(actual,predicted)][:20]
+            frame=pd.DataFrame({'Actual':actual,'Predicted':predicted})
+            fig=px.scatter(frame,x='Actual',y='Predicted',labels={'Actual':result.get('target','Actual'),'Predicted':'Predicted'})
+            low=float(min(frame['Actual'].min(),frame['Predicted'].min()))
+            high=float(max(frame['Actual'].max(),frame['Predicted'].max()))
+            fig.add_trace(go.Scatter(x=[low,high],y=[low,high],mode='lines',name='Ideal prediction',
+                                     line={'dash':'dash','color':'#2E9D78'}))
+            charts['regression_fit']=chart(fig,'Regression Holdout: Actual vs Predicted')
+
     if unsupervised:
         artifact=result.get('artifact',{})
         anomalies=result.get('comparison',[{}])[0].get('anomalies',0)
@@ -156,6 +194,8 @@ def model_performance():
             'mode':'unsupervised',
             'anomaly_count':anomalies,
             'anomaly_rate':round(anomalies/len(df)*100,2) if len(df) else 0,
+            'training_rows':result.get('training_rows',len(df)),
+            'evaluation_rows':result.get('evaluation_rows',0),
             'silhouette':None
         }
         isolation=artifact.get('isolation_forest')
@@ -180,10 +220,18 @@ def model_performance():
                              labels={'anomaly_score':'Anomaly score'},
                              color_discrete_sequence=['#2878B5'])
             charts['anomaly_score']=chart(fig,'Anomaly Score Distribution')
+        if result.get('explanations'):
+            frame=pd.DataFrame(result['explanations']).sort_values('importance',ascending=True).tail(12)
+            fig=px.bar(frame,x='importance',y='feature',orientation='h',
+                       labels={'importance':'Relative anomaly contribution','feature':'Sensor feature'},
+                       color='importance',color_continuous_scale=['#DCE8F1','#2878B5'])
+            charts['feature_importance']=chart(fig,'Top Anomaly-Contributing Features')
 
     best=result.get('best') if result else None
     comparison=result.get('comparison',[]) if result else []
     return render_template('model_performance.html',page='Model Performance',
                            result=result,best=best,comparison=comparison,
                            charts=charts,error=error,profile=profile,
-                           active_columns=list(df.columns))
+                           binary_targets=binary_targets,regression_targets=regression_targets,
+                           active_columns=target_columns,selected_target=selected_target,
+                           machine_filter=machine,regression_rows=regression_rows)

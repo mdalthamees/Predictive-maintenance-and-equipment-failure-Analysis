@@ -53,11 +53,11 @@ def analytics():
     dataset_id=str(uuid.uuid4())
     processed=Path(current_app.config['PROCESSED_FOLDER'])/dataset_id
     processed.mkdir(parents=True,exist_ok=True)
+    df.to_csv(processed/'source.csv',index=False)
     cleaned.to_csv(processed/'cleaned.csv',index=False)
-    profile=detect_column_profile(cleaned)
+    profile=detect_column_profile(df)
     (processed/'column_profile.json').write_text(json.dumps(profile,ensure_ascii=False),encoding='utf-8')
     set_active_dataset(dataset_id,name)
-    df=cleaned
     active={'id':dataset_id,'filename':name,'uploaded':True,'profile':profile}
    except Exception as e: error=str(e)
  if active.get('profile') is None:

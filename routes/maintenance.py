@@ -28,8 +28,14 @@ def maintenance():
  path=Path(current_app.config['PROCESSED_FOLDER'])/dataset_id/'maintenance_status.csv'
  if request.method=='POST':
   try:
+   planned_date=request.form.get('planned_date','').strip()
+   if not planned_date:
+    raise ValueError('Choose a planned date before saving the maintenance update.')
+   parsed_date=pd.to_datetime(planned_date,format='%Y-%m-%d',errors='coerce')
+   if pd.isna(parsed_date):
+    raise ValueError('Enter a valid planned date.')
    path.parent.mkdir(parents=True,exist_ok=True)
-   pd.DataFrame([{'machine_id':request.form.get('machine_id'),'status':request.form.get('status'),'planned_date':request.form.get('planned_date'),'notes':request.form.get('notes','')}]).to_csv(path,mode='a',header=not path.exists(),index=False)
+   pd.DataFrame([{'machine_id':request.form.get('machine_id'),'status':request.form.get('status'),'planned_date':parsed_date.strftime('%Y-%m-%d'),'notes':request.form.get('notes','')}]).to_csv(path,mode='a',header=not path.exists(),index=False)
    flash('Maintenance update saved to local CSV. Serverless deployments may not retain this file.','success')
   except Exception as exc:
    flash(f'Maintenance update could not be saved: {exc}','error')

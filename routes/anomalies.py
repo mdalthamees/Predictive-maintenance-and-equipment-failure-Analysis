@@ -6,6 +6,8 @@ from services.weakness_detection import detect_machine_weaknesses
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
+import numpy as np
+from sklearn.ensemble import IsolationForest
 
 
 def _chart(fig,title):
@@ -39,10 +41,24 @@ def anomalies():
                  hover_data=['actual','reference','reason','action'],
                  labels={'machine_name':'Machine','sensor_label':'Sensor parameter'})
   charts['weakness_matrix']=_chart(fig,'Weakness Matrix')
- if rows:
-  anomaly_frame=pd.DataFrame(rows)
-  fig=px.histogram(anomaly_frame,x='score',nbins=20,color_discrete_sequence=['#2878B5'],
-                   labels={'score':'Anomaly score'})
-  charts['anomaly_distribution']=_chart(fig,'Anomaly Score Distribution')
+ sensors=[c for c in (profile or {}).get('sensor_columns',[]) if c in df.columns]
+ if sensors and len(df)>=10:
+  values=df[sensors].apply(pd.to_numeric,errors='coerce').replace([np.inf,-np.inf],np.nan)
+  values=values.fillna(values.median()).fillna(0)
+  detector=IsolationForest(contamination='auto',random_state=42).fit(values)
+  labels=detector.predict(values)
+  scores=detector.decision_function(values)
+  mild_cut=float(np.quantile(scores[labels==1],.15)) if (labels==1).any() else 0
+  categories=np.where(labels==-1,'Critical Anomaly',np.where(scores<=mild_cut,'Mild Anomaly','Normal'))
+  counts=pd.Series(categories).value_counts().reindex(['Normal','Mild Anomaly','Critical Anomaly'],fill_value=0)
+  pie=pd.DataFrame({'category':counts.index,'records':counts.values})
+  pie=pie[pie.records>0]
+  fig=px.pie(pie,names='category',values='records',color='category',hole=.32,
+             category_orders={'category':['Normal','Mild Anomaly','Critical Anomaly']},
+             color_discrete_map={'Normal':'#2E9D78','Mild Anomaly':'#D89A24','Critical Anomaly':'#C94A4A'},
+             labels={'category':'Anomaly severity','records':'Records'})
+  fig.update_traces(textinfo='label+percent',hovertemplate='%{label}<br>Records: %{value}<br>Share: %{percent}<extra></extra>')
+  fig.update_layout(legend_title_text='Severity')
+  charts['anomaly_distribution']=_chart(fig,'Anomaly Score / Severity Distribution')
  return render_template('anomalies.html',page='Weakness Detection',rows=rows,
                        weaknesses=weaknesses,charts=charts)

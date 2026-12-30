@@ -25,7 +25,7 @@ def generate_alerts(df, profile=None, engine_path=None):
         return []
 
     alerts=[]
-    for weakness in detect_machine_weaknesses(df,profile):
+    for weakness in detect_machine_weaknesses(df,profile,include_normal=True):
         severity={'High':'Red','Medium':'Yellow','Low':'Green'}[weakness['severity']]
         machine_value=weakness['machine_id']
         alerts.append({
